@@ -195,7 +195,7 @@ Setup: section 4.3 stage 1, no noise. Official sequence error (%):
 | S4D medium | 1,001 | 987.8 | 902.9 | 659.4 | 614.3 | 283.9 | **689.6** | 33 |
 
 Energy (mean): 49.0 / 29.8 / 104.0. Rank is among the 32 teams plus our 3 models. Source:
-`results/final_AtoE/` (commit 7f6e162).
+`results/final_AtoE/` (commit b7d6e6e).
 
 Observations: next-step training MSE ends at 1e-4 to 6e-3 (normalized), while validation
 rollout error swings 10–100× between checkpoints 5 epochs apart (LSTM on B: 65 % to 4,610 %).
@@ -213,7 +213,7 @@ The only change from 5.2 is `--h-noise 0.05`. Official sequence error (%):
 | Dual-LSTM | 771 | 106.2 | 27.2 | 76.0 | 37.5 | 91.6 | **67.7** | 163.1 | 25 |
 
 Energy (mean): S4D small 17.0, LSTM 19.2, S4D medium 22.2. Source:
-`results/final_AtoE_hnoise/` (commit 8f7846f).
+`results/final_AtoE_hnoise/` (commit 42781c4).
 
 Findings:
 

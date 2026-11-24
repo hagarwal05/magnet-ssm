@@ -108,7 +108,7 @@ gate. Our own models are trained with **tied** normalization (mean_out = mean_H,
 std_out = std_H, mean_Scal = mean_B, std_Scal = std_B), so the bug cannot affect them.
 `--convert-feedback` does the conversion explicitly.
 
-## 7. Final-test ground truth (added 2026-11-03, commit 4c3060d)
+## 7. Final-test ground truth (added 2026-11-03, commit 4ab7d07)
 
 `data/Evaluation Tools/` (from the "all teams' results" Dropbox folder) holds the A to E
 ground truth and the organizers' scoring script `Evaluation_Read.m`:
@@ -140,7 +140,7 @@ by themselves and scored 75.11 % / 27.43 %. The same order of magnitude is what 
 for a 3C90-only model, which suggests the grading path is wired correctly. It is not an
 exact cross-check: NTU2's weights are not available.
 
-**Exact cross-check (2026-11-03, commit 15866e7 added `data/Competition Result/`).** Re-scoring
+**Exact cross-check (2026-11-03, commit 42c72ed added `data/Competition Result/`).** Re-scoring
 teams' submitted `H_Material {A..E}.csv` with `src.score_submission` reproduces their
 published per-material scores to 4 decimals for Hefei (seq 9.1727 % / energy 1.5654 % mean),
 Gatech (38.7600 / 7.9701), Cambridge (37.0127 / 9.2391) and SiegenPaderborn
