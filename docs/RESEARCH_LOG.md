@@ -419,7 +419,7 @@ Findings:
 - Anchoring H (fewer fed-back values) and a loss that rewards correcting toward the B-driven value
   attack the same gain; they are fallbacks if staying autoregressive.
 
-### 5.8 Whole-sequence S4D, 3 seeds, 2026-12-08 **[in progress]**
+### 5.8 Whole-sequence S4D, 3 seeds, 2026-12-08 **[running]**
 
 Change from 5.5: the model (`s4d_seq`, section 4.2) and its training (section 4.3). Nothing is
 rolled out and no H noise is added. Launch script `scripts/runs/seq3.sh`, code commit `5238461`,
@@ -430,7 +430,7 @@ S4D-seq-1,017 **33.1 %** (energy 8.5 %), against 35.6 / 30.6 % for the 5.5 step 
 means). Validation was still falling at epoch 40, so the full run uses 200 epochs. On MPS one
 epoch of 8,192 segments takes about 0.9 s (205) and 2.7 s (1,017).
 
-**Material C test segments are a different distribution from random training segments**
+**Material C test segments are a different distribution from random training segments** (extends the §2 caveat)
 [measured]. A first launch (seed 1, S4D-seq-205, archived in `~/magnet-data/runs/seq_AtoE_v1/`)
 scored A 45.1, B 29.2, D 42.3, E 34.2, but C **83.0 %** with validation at 38.2 %. That gap pointed
 at the validation segments, not the model:
