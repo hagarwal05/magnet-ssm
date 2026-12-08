@@ -76,8 +76,9 @@ Ranked and sourced in `docs/LITERATURE_REVIEW.md` §9.
 1. ~~Diagnostics on the saved predictions~~ **done** (2026-11-09, `results/diagnostics/`).
 2. ~~Train as we infer: whole-sequence S4D, plus the Material C fix~~ **done** (2026-12-08,
    `results/seq_AtoE/`, RESEARCH_LOG §5.8).
-3. **The handover after the warm-up:** feed the held last known H as an input
-   (`--h-input hold`). Ablation running (`results/seq_hold/`, §5.9).
+3. ~~The handover: feed the held last known H as an input~~ **done, worse on 8 / 8 pairs**
+   (`results/seq_hold/`, §5.9). The model uses only 0.33–0.49 of the last known H at step 1;
+   next try an explicit anchor with learned decay, or offset calibration to the last known H.
 4. **RQ2:** train on the 10 known materials, test on A–E zero-shot, after fine-tuning on 10
    sequences, and after fine-tuning on all target data. Running (`results/rq2_seq/`).
 5. **Size-matched GRU baseline:** the winner's GRU in our harness at ~205 and ~1,017

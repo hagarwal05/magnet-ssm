@@ -501,6 +501,36 @@ Findings:
 - Compute: 4.1 h of training for 30 runs (small 2.4–6.5 min, medium 6.6–12 min per material).
   One medium run (seed 3, A) took 53 min while the Mac was busy; its result is in line.
 
+### 5.9 Ablation: held last-known-H input, 2026-12-08 **[result, 1 seed]**
+
+Change from 5.8: after the warm-up the H input channel holds the last known value instead of 0
+(`--h-input hold`). Same parameter count, recipe and seed 1; A, B, D, E only (for C both inputs
+are identical). `results/seq_hold/README.md`, launch `scripts/runs/seq_hold.sh`, code `10ca3d1`.
+
+| model | A | B | D | E | mean | Δ vs masked (5.8, seed 1) |
+|---|---|---|---|---|---|---|
+| S4D-seq-205, hold | 46.78 | 29.52 | 44.99 | 39.53 | 40.20 | +2.53 |
+| S4D-seq-1,017, hold | 34.47 | 22.65 | 26.67 | 25.62 | 27.35 | +2.87 |
+
+Hold is worse on 8 / 8 material–size pairs (sign test p = 0.008), including at step 1 (w100, p95:
+1,017 params 39.2 → 42.3 %; 205 params 56.1 → 58.8 %) and most at the end (29.6 → 36.0 %).
+
+Offset diagnostic (add 0.2 sd to the whole known prefix, median response / ε at k steps after
+the boundary, mean over A/B/D/E): masked 1,017 = 0.49 / 0.60 / 0.44 / 0.15 / 0.08 at steps
+1 / 10 / 100 / 500 / 900; hold 1,017 = 0.33 / 0.41 / 0.36 / 0.19 / 0.15. 205-param: masked
+0.33 → 0.01, hold 0.14 flat.
+
+Findings:
+
+- **The handover weakness is under-use of the known H** [measured]: H is continuous, yet the
+  prediction at step 1 moves only 0.33–0.49 per unit of offset in the known prefix. The step
+  models had the opposite problem (0.93 on fed-back H, 5.7).
+- **Holding the value does not fix it** [measured]: the hold models use the anchor less at the
+  boundary and keep a constant fraction of it to step 900, a stale value that never expires.
+- The direct fixes are an explicit anchor at the boundary with decay the model controls, offset
+  calibration of the prediction to the last known H (Hefei, LITERATURE_REVIEW §9 item 6), or a
+  loss weight on the first steps [inferred, not run].
+
 ## 6. Decisions log
 
 | date | decision | reason |
@@ -522,6 +552,7 @@ Findings:
 | 11-09 | Non-AR S4D first, with no H noise | 5.7: loop gain 0.93 and slow offset decay are the mechanism; noise costs step-1 accuracy |
 | 12-08 | Train the non-AR model on the official per-sequence metric (squared), with the test set's warm-ups, and select on 500 validation segments with the official aggregation | train as scored; 200 segments mis-chose in 5.7 |
 | 12-08 | Material C: train and validate on segments that start at zero crossings of H, with H(1) set to 0 | 5.8: every C test segment starts there; validation 38 % vs test 83 % with random segments |
+| 12-08 | Keep `h_input = masked`; drop the held-H input | 5.9: worse on 8 / 8 pairs, at the boundary and at the end |
 | 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper

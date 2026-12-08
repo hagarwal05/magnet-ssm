@@ -228,9 +228,18 @@ standard remedies did not remove it.
 The whole-sequence S4D is the intervention that tests this diagnosis: with no feedback path, its
 error changes by $+3.9$ points over the forecast for 1,017 parameters and $-2.4$ for 205, in the
 range of the non-autoregressive submissions. Its weak point moves to the start: the first-step
-error is 41.2\,\%, falling to 25.5\,\% by steps 51--100, because the last known $H$ must be
-carried across the boundary by the SSM state instead of being read directly. \pending{held
-last-known-$H$ input ablation (5.9).}
+error is 41.2\,\%, falling to 25.5\,\% by steps 51--100. A perturbation test locates the
+cause: adding an offset $\varepsilon$ to the whole known prefix moves the 1,017-parameter
+model's first prediction by only $0.49\varepsilon$ (205 parameters: $0.33\varepsilon$), although
+$H$ is continuous across the boundary. The offset then decays ($0.08\varepsilon$ after 900
+steps). The whole-sequence model therefore sits at the opposite extreme from the step model,
+which carried $0.93\varepsilon$ of fed-back $H$: it under-uses the anchor. Feeding the last
+known $H$ as a held input channel does not fix this. With the same seed it is worse on all eight
+material--size pairs ($+2.9$ points for 1,017 parameters, $+2.5$ for 205; sign test $p=0.008$),
+at step 1 and most at the end of the forecast. Its response to the offset is lower at the
+boundary (0.33) and never decays (0.15 at step 900): a stale input the model learns to
+down-weight everywhere.
+% Source: results/seq_hold/README.md, docs/RESEARCH_LOG.md 5.9.
 
 \section{RQ2: Unseen Materials}
 \pending{5.10: one whole-sequence S4D trained on the ten known materials, scored on A--E
@@ -256,7 +265,9 @@ compounds its errors through a near-unit feedback gain; trained and run on whole
 is scored, the same family reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
 the error, with stable seeds and an error that does not grow along the forecast. Closing the
 remaining gap to the best small entries likely requires a better handover from the known prefix
-to the prediction.
+to the prediction: the model uses only about half of the last known $H$ at the boundary, and a
+held input makes this worse, so an explicit anchor with a learned decay, or calibration of the
+prediction to the known value, is the next step.
 
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}
