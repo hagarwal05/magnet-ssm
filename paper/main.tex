@@ -238,8 +238,11 @@ known $H$ as a held input channel does not fix this. With the same seed it is wo
 material--size pairs ($+2.9$ points for 1,017 parameters, $+2.5$ for 205; sign test $p=0.008$),
 at step 1 and most at the end of the forecast. Its response to the offset is lower at the
 boundary (0.33) and never decays (0.15 at step 900): a stale input the model learns to
-down-weight everywhere.
-% Source: results/seq_hold/README.md, docs/RESEARCH_LOG.md 5.9.
+down-weight everywhere. The handover is, however, not where most of the remaining error lies:
+replacing the first 25 predicted steps by the truth improves the official score only from 23.5
+to 22.3\,\% (205 parameters: 38.4 to 36.3\,\%). The remaining gap to the best entries is spread
+along the forecast.
+% Source: results/seq_hold/README.md, docs/RESEARCH_LOG.md 5.9 (oracle test).
 
 \section{RQ2: Unseen Materials}
 \pending{5.10: one whole-sequence S4D trained on the ten known materials, scored on A--E
@@ -263,11 +266,10 @@ For transient hysteresis prediction at about a thousand parameters, how a struct
 trained matters more than its size. Rolled out step by step on its own predictions, a small S4D
 compounds its errors through a near-unit feedback gain; trained and run on whole segments as it
 is scored, the same family reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
-the error, with stable seeds and an error that does not grow along the forecast. Closing the
-remaining gap to the best small entries likely requires a better handover from the known prefix
-to the prediction: the model uses only about half of the last known $H$ at the boundary, and a
-held input makes this worse, so an explicit anchor with a learned decay, or calibration of the
-prediction to the known value, is the next step.
+the error, with stable seeds and an error that does not grow along the forecast. The model
+uses only about half of the last known $H$ at the boundary, but an oracle test shows that fixing
+the handover alone would gain one to two points; closing the remaining gap to the best small
+entries requires a more accurate model of the hysteresis itself over the whole forecast.
 
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}
