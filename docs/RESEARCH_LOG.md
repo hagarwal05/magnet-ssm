@@ -537,6 +537,13 @@ Findings:
   covers only the predicted region, so the model's outputs inside the warm-up are never trained
   and d is not a usable error estimate. Calibration would need a loss on the warm-up outputs
   too. Code in this entry's session only, not committed as a module.
+- **The handover is not where most of the remaining error is** [measured, oracle, 3 seeds, no
+  training]. Replacing the first k predicted steps with the truth and re-scoring gives, for the
+  1,017-param model, 23.49 → 22.95 (k = 10) → 22.34 % (k = 25); for 205 params 38.39 → 37.60 →
+  36.33 %. k = 100 looks larger (15.70 %) only because the w900 block has exactly 100 predicted
+  steps and drops to 0. Excluding that, w100 goes 27.76 → 26.17 and w500 21.78 → 19.92 (A/B/D/E).
+  So a perfect handover would gain about 1–2 points. The rest of the gap to SiegenPaderborn
+  (20.4 %) and Hefei (9.2 %) is spread along the forecast; the next lever is not the boundary.
 
 ## 6. Decisions log
 
