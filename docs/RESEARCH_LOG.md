@@ -530,6 +530,13 @@ Findings:
 - The direct fixes are an explicit anchor at the boundary with decay the model controls, offset
   calibration of the prediction to the last known H (Southeast1; LITERATURE_REVIEW §9 item 6), or a
   loss weight on the first steps [inferred, not run].
+- **Post-hoc offset calibration does not apply to this model** [measured, seed-1 1,017-param
+  checkpoints, no training]. Shifting the prediction by d = H(w) − Ĥ(w) at the last known step,
+  decaying as exp(−k/τ), raised the official error on every material: A 31.6 → 35.2 / 52.2 /
+  83.1 % for τ = 10 / 50 / 200 steps, and D 23.6 → 48.4 % at τ = 10. The reason is that the loss
+  covers only the predicted region, so the model's outputs inside the warm-up are never trained
+  and d is not a usable error estimate. Calibration would need a loss on the warm-up outputs
+  too. Code in this entry's session only, not committed as a module.
 
 ## 6. Decisions log
 
