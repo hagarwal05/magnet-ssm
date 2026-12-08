@@ -419,7 +419,7 @@ Findings:
 - Anchoring H (fewer fed-back values) and a loss that rewards correcting toward the B-driven value
   attack the same gain; they are fallbacks if staying autoregressive.
 
-### 5.8 Whole-sequence S4D, 3 seeds, 2026-12-08 **[running]**
+### 5.8 Whole-sequence S4D, 3 seeds, 2026-12-08 **[result, 3 seeds]**
 
 Change from 5.5: the model (`s4d_seq`, section 4.2) and its training (section 4.3). Nothing is
 rolled out and no H noise is added. Launch script `scripts/runs/seq3.sh`, code commit `5238461`,
@@ -456,6 +456,51 @@ Same model and seed: C **83.0 → 58.5 %** (validation 48.3 %; the zero-crossing
 harder than the random one and closer to test). The 5.5 step models also use random C windows,
 so they carry the same mismatch [inferred]. The full run trains A, B, D, E first, then C.
 
+**Result** (30 runs, 11:25 → 15:34, `results/seq_AtoE/README.md`; official A–E test):
+
+| model | params | seeds 1 / 2 / 3 | **seq mean ± sd** | energy | rank / 37 | A | B | C | D | E |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Whole-seq. S4D medium | 1,017 | 23.2 / 23.7 / 23.6 | **23.5 ± 0.3** | 5.1 ± 0.2 | **8** | 32.0 | 19.2 | 17.6 | 25.4 | 23.2 |
+| Whole-seq. S4D small | 205 | 41.8 / 35.5 / 37.8 | **38.4 ± 3.2** | 10.1 ± 0.6 | 16 | 45.8 | 29.1 | 35.9 | 41.3 | 39.9 |
+| S4D medium, step (5.5) | 1,001 | 49.0 / 46.8 / 56.6 | 50.8 ± 5.1 | 16.0 ± 0.8 | 21 | 99.0 | 31.6 | 47.2 | 30.6 | 45.7 |
+| S4D small, step (5.5) | 205 | 48.8 / 53.2 / 55.2 | 52.4 ± 3.3 | 19.6 ± 6.6 | 23 | 91.6 | 24.4 | 57.3 | 35.6 | 53.3 |
+
+Paired over 5 materials × 3 seeds (exact sign-flip test): medium −27.3 pts vs its step
+counterpart (15 / 15 pairs, p = 0.0001); small −14.0 pts (8 / 15, p = 0.030); medium vs small
+−14.9 pts (15 / 15, p = 0.0001). Energy: −10.8 and −9.5 pts.
+
+Within-sequence (`results/drift/`, w100 block of A/B/D/E, p95, seed means):
+
+| | step 1 | steps 1–10 | window 1 | window 9 | added over forecast |
+|---|---|---|---|---|---|
+| Whole-seq. S4D medium | 41.2 | 31.9 | 26.3 | 30.1 | +3.9 |
+| Whole-seq. S4D small | 53.3 | 50.3 | 44.4 | 42.0 | −2.4 |
+| S4D medium, step | 15.7 | 31.1 | 34.0 | 72.4 | +38.4 |
+
+By official block (w100 / w500 / w900, mean over A/B/D/E): medium 27.8 / 21.8 / 25.3, small
+42.2 / 34.6 / 40.2, step medium 56.8 / 49.1 / 49.3.
+
+Findings:
+
+- **Removing the feedback path halves the error at ~1k parameters** (50.8 → 23.5 %), with a
+  17× smaller seed spread (sd 5.1 → 0.3) [measured]. That moves the model from rank 21 to 8 of
+  37, between XJTU1 (22.5 %, 1.35 M params) and Sydney (24.6 %, 4,777). Under 10k params only
+  Hefei (9.2 %, 6,564) and SiegenPaderborn (20.4 %, 325) are ahead.
+- **The 5.6–5.7 diagnosis is confirmed by intervention** [measured]: the step models' error
+  grew +22 to +38 pts along the forecast through fed-back H. Without feedback it grows −2.4 to
+  +3.9 pts, the range of the non-AR teams (+2.2 to +5.4).
+- **Size now pays** (RQ1): 205 → 1,017 params cuts 14.9 pts on every pair. The step models
+  showed no size effect (−1.6, p = 0.61), because compounding dominated their error.
+- **Material A is no longer an outlier** (99.0 → 32.0 %, medium). The step models' A failure
+  was a rollout failure, not only a small-data failure [inferred from the size of the change].
+- **The remaining weak point is the handover** [measured]: step-1 error 41 % vs 16 % for the
+  step model. The state has to carry the last known H across the boundary. Ablation in 5.9.
+- **Small model on C is seed-unstable:** 58.5 / 22.6 / 26.5 %. Seed 1's validation stalled near
+  50 % and never made the drop to ~25 % that seeds 2 and 3 made around epoch 70. Medium is
+  stable on C (17.4–18.0 %, the best of our C results; the C leaders reach 12–17 %).
+- Compute: 4.1 h of training for 30 runs (small 2.4–6.5 min, medium 6.6–12 min per material).
+  One medium run (seed 3, A) took 53 min while the Mac was busy; its result is in line.
+
 ## 6. Decisions log
 
 | date | decision | reason |
@@ -481,10 +526,16 @@ so they carry the same mismatch [inferred]. The full run trains A, B, D, E first
 
 ## 7. Open caveats for the paper
 
-- Seed variance is now measured for one setting (5.5: sd 3–6 pts on the mean). The sweep
+- Seed variance is now measured for two settings (5.5: sd 3–6 pts; 5.8: sd 0.3 / 3.2 pts). The sweep
   (5.4) and phases 1–2 are single-seed, so differences smaller than ~6 pts there are not
   established.
-- Only one training recipe tuned (none of lr, epochs, window budget swept).
+- Only one training recipe per model family, not tuned (no lr, epochs, window or segment
+  budget sweep). The 5.8 recipe was set from a 40-epoch pilot on D only.
+- The 5.8 C fix (zero-crossing segments) uses a property of the C test inputs (1-step
+  warm-up with H(1) = 0) and of the C test distribution measured on the ground truth (all
+  segments start at an H zero crossing; |H(1)| ≤ 0.21 A/m). The organizers' description
+  ("no past H") implies the same start. The paper must state that this was measured on the
+  test set, since it informed a training choice.
 - Model selection uses 200 validation segments; selected-checkpoint transfer to test is
   inconsistent (5.2).
 - Pretest overlap means known-material results need a held-out split we construct ourselves

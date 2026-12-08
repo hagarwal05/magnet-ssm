@@ -70,3 +70,22 @@ and median, per seed).
   error source, alongside long-horizon accumulation. The contrast with Tianjin suggests the cause
   is how errors re-enter our model rather than the AR scheme itself. It is a single comparison,
   and Tianjin also differs in architecture, loss and augmentation.
+
+## Update 2026-12-08: whole-sequence S4D (RESEARCH_LOG 5.8)
+
+`drift_analysis.py` now also reads the whole-sequence S4D predictions
+(`~/magnet-data/runs/seq_AtoE/`, `results/seq_AtoE/`). The rows above are unchanged: the
+26 existing rows were re-derived identically, max abs difference 0.0.
+
+| source | window 1 | window 9 | ratio | added (pts) | step 1 | steps 1–10 | steps 51–100 |
+|---|---|---|---|---|---|---|---|
+| **Whole-seq. S4D-205 (seed mean)** | **44.4** | **42.0** | 0.95 | **−2.4** | 53.3 | 50.3 | 43.6 |
+| **Whole-seq. S4D-1,017 (seed mean)** | **26.3** | **30.1** | 1.15 | **+3.9** | 41.2 | 31.9 | 25.5 |
+
+- **No compounding.** Over the forecast the model adds −2.4 to +3.9 points. That is in the
+  range of the non-AR teams (+2.2 to +5.4) and far below our step models (+22 to +38). With a
+  per-window denominator the ratio is 1.05 / 1.35. Window 9 across seeds: 42.1 / 40.4 / 43.5
+  and 29.6 / 31.0 / 29.8.
+- **The error is now front-loaded.** Step-1 error is 41–53 %, against 16–18 % for our step
+  models. It falls to 25.5 % by steps 51–100 for the 1,017-param model. The handover from the
+  known H to the prediction is the remaining weak point.

@@ -79,12 +79,15 @@ def plot_error_vs_params(sweep: pd.DataFrame, out: Path, metric: str = "seq_rms_
         lb = leaderboard[leaderboard["seq_err_p95_pct"] < 700]  # drop the 800 / 836 placeholders
         ax.scatter(lb["avg_params"], lb["seq_err_p95_pct"], s=26, color=MUTED, alpha=0.55,
                    linewidths=0, label="MC2 leaderboard (materials A–E)", zorder=2)
+        offsets = {"SiegenPaderborn": (-6, -11)}  # clear of our ~1k-param points
         for _, r in lb[lb["team"].isin(label_teams)].iterrows():
-            ax.annotate(r["team"], (r["avg_params"], r["seq_err_p95_pct"]), xytext=(4, 3),
-                        textcoords="offset points", fontsize=7.5, color=MUTED)
-    families = [f for f in ("ssm", "official_lstm", "tutorial_lstm") if f in set(sweep["model"])]
-    names = {"ssm": "S4D (ours)", "official_lstm": "Dual-LSTM 771 (retrained)",
-             "tutorial_lstm": "Dual-LSTM 2,399 (retrained)"}
+            dx, dy = offsets.get(r["team"], (4, 3))
+            ax.annotate(r["team"], (r["avg_params"], r["seq_err_p95_pct"]), xytext=(dx, dy),
+                        textcoords="offset points", fontsize=7.5, color=MUTED,
+                        ha="right" if dx < 0 else "left")
+    families = [f for f in ("s4d_seq", "ssm", "official_lstm", "tutorial_lstm") if f in set(sweep["model"])]
+    names = {"s4d_seq": "Whole-sequence S4D (ours)", "ssm": "S4D, step-by-step (ours)",
+             "official_lstm": "Dual-LSTM 771 (retrained)", "tutorial_lstm": "Dual-LSTM 2,399 (retrained)"}
     for k, fam in enumerate(families):
         d = sweep[sweep["model"] == fam].groupby("n_params", as_index=False)[metric].agg(["mean", "min", "max"])
         d = d.reset_index() if "n_params" not in d.columns else d
@@ -92,7 +95,7 @@ def plot_error_vs_params(sweep: pd.DataFrame, out: Path, metric: str = "seq_rms_
         ax.errorbar(d["n_params"], d["mean"], yerr=[d["mean"] - d["min"], d["max"] - d["mean"]],
                     fmt="o", ms=6, color=color, mec=SURFACE, mew=1.5, elinewidth=1, capsize=0,
                     label=f"{names.get(fam, fam)} — {test_label}", zorder=3)
-        if fam == "ssm" and len(d) > 1:
+        if fam in ("ssm", "s4d_seq") and len(d) > 1:
             front = d.sort_values("n_params")
             front = front[front["mean"] <= front["mean"].cummin()]
             ax.plot(front["n_params"], front["mean"], color=color, lw=1.5, zorder=3)

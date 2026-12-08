@@ -31,7 +31,10 @@ from ..score_submission import GT_DIR, MATERIALS, TEAMS_DIR, read_prediction
 MATS = ("A", "B", "D", "E")
 TEAMS = ("Hefei", "Fuzhou", "Southeast1", "Eindhoven", "Bristol", "SiegenPaderborn", "Tsinghua",
          "XJTU1", "Sydney", "NITC", "Tianjin", "Gatech", "Cambridge", "Leuven")
-OURS = {"S4D-205": "ssm_s", "S4D-1001": "ssm_m", "LSTM-771": "official_lstm"}
+# label -> (experiment folder under --runs-root, model folder); seeds3 = section 5.5, seq_AtoE = 5.8
+OURS = {"S4D-205": ("seeds3", "ssm_s_hn0.1_ms32"), "S4D-1001": ("seeds3", "ssm_m_hn0.1_ms32"),
+        "LSTM-771": ("seeds3", "official_lstm_hn0.1_ms32"),
+        "SeqS4D-205": ("seq_AtoE", "s4d_seq_s"), "SeqS4D-1017": ("seq_AtoE", "s4d_seq_m")}
 WINDOWS = [(100 * k, 100 * (k + 1)) for k in range(9)]           # steps after the boundary
 EARLY = [(0, 1), (0, 10), (10, 25), (25, 50), (50, 100), (800, 900)]
 
@@ -60,11 +63,13 @@ def profile(pred_dir: Path, spans, tests: dict, per_window_den: bool = False) ->
     return np.mean(p95, 0), np.mean(med, 0)
 
 
-def sources(runs_root: Path, seeds=(1, 2, 3), tag: str = "_hn0.1_ms32") -> dict:
+def sources(runs_root: Path, seeds=(1, 2, 3)) -> dict:
     src = {t: TEAMS_DIR / t / "Result" for t in TEAMS}
-    for label, key in OURS.items():
+    for label, (exp, key) in OURS.items():
         for s in seeds:
-            src[f"{label} s{s}"] = runs_root / f"seed{s}" / f"{key}{tag}" / "Result"
+            d = runs_root / exp / f"seed{s}" / key / "Result"
+            if (d / "H_Material A.csv").exists():
+                src[f"{label} s{s}"] = d
     return src
 
 
@@ -89,13 +94,13 @@ def table(src: dict, spans, tests: dict, per_window_den: bool = False) -> pd.Dat
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--runs", type=Path, default=Path.home() / "magnet-data" / "runs" / "seeds3",
-                    help="our seeds3 prediction root (written by final_eval)")
+    ap.add_argument("--runs-root", type=Path, default=Path.home() / "magnet-data" / "runs",
+                    help="root holding our prediction folders (seeds3/, seq_AtoE/)")
     ap.add_argument("--out", type=Path, default=Path("results/drift"))
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     tests = {L: find_test_set(GT_DIR, MATERIALS[L]) for L in MATS}
-    src = sources(args.runs)
+    src = sources(args.runs_root)
 
     win = table(src, WINDOWS, tests)
     win["growth_9_over_1"] = win["p95_801-900"] / win["p95_1-100"]
