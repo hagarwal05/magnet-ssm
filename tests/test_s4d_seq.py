@@ -120,3 +120,19 @@ def test_train_smoke(tmp_path):
     assert r["best_epoch"] in (1, 2) and np.isfinite(r["best_val"])
     model, norm, _ = load_checkpoint(tmp_path / "run" / "model.pt")
     assert count_parameters(model) == 205
+
+
+def test_rq2_helpers():
+    from src.experiments.rq2_seq import mixed_draw, moments_norm
+    from src.experiments.seq_eval import fit_norm
+    rng = np.random.default_rng(0)
+    bks = [D.RawBucket(material="X", bucket=i, B=rng.normal(0, 0.1, (5, 1200)), H=rng.normal(3, 20, (5, 1200)),
+                       T=np.array([25.0, 50, 70, 25, 50])) for i in (1, 2)]
+    bks[1].H[0, 1100:] = np.nan
+    a, b = moments_norm(bks), fit_norm(bks)
+    for f in ("mean_B", "std_B", "mean_H", "std_H", "mean_T", "std_T"):
+        assert np.isclose(getattr(a, f), getattr(b, f), rtol=1e-9), f
+    d1 = lambda n: (np.zeros((n, 3)), np.zeros(n))
+    d2 = lambda n: (np.ones((n, 3)), np.ones(n))
+    X, y = mixed_draw([d1, d2], [0.75, 0.25])(16)
+    assert X.shape == (16, 3) and y.sum() == 4

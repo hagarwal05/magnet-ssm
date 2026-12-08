@@ -178,6 +178,84 @@ def official_val(model, vseg: D.TestSet, norm, device) -> float:
     return M.official_score(seq, vseg.warmups) if np.all(np.isfinite(seq)) else float("inf")
 
 
+def subsample(vseg: D.TestSet, n: int, seed: int) -> D.TestSet:
+    """At most ``n`` segments of a validation set, kept in warm-up order."""
+    if len(vseg) <= n:
+        return vseg
+    keep = np.random.default_rng(seed).choice(len(vseg), n, replace=False)
+    keep = keep[np.argsort(vseg.warmups[keep], kind="stable")]
+    return D.TestSet(vseg.B[keep], vseg.H_padded[keep], vseg.T[keep], vseg.H_true[keep], name=vseg.name)
+
+
+def make_draw(sampler: SegmentSampler, warmups, zero_start: bool, seed: int):
+    """Batch source for ``fit``: segments from ``sampler`` with warm-ups drawn from ``warmups``.
+    Under ``zero_start`` the known H(1) is set to 0, as in the C test."""
+    rng = np.random.default_rng(seed)
+
+    def draw(n: int):
+        B, H, T = sampler.draw(n)
+        warm = rng.choice(warmups, size=n)
+        H_known = H.copy()
+        if zero_start:
+            H_known[:, 0] = 0.0  # the test gives H(1) = 0, not the measured value
+        return B, H, H_known, T, warm
+    return draw
+
+
+def fit(model, cfg: SeqTrainConfig, draw, vseg: D.TestSet | None, norm: NormParams, device,
+        select: bool = True) -> dict:
+    """Train ``model`` on batches from ``draw(n) -> (B, H, H_known, T, warm)``. With ``select``,
+    keep the weights with the best official score on ``vseg`` (every ``cfg.val_every`` epochs);
+    otherwise keep the final weights (``vseg`` is then only logged, and may be None)."""
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.epochs, eta_min=cfg.lr * 0.02)
+    best = {"score": float("inf"), "epoch": 0, "state": None}
+    history, t0 = [], time.time()
+    steps = max(1, cfg.segments_per_epoch // cfg.batch_size)
+    for epoch in range(1, cfg.epochs + 1):
+        model.train()
+        run = 0.0
+        for _ in range(steps):
+            B, H, H_known, T, warm = draw(cfg.batch_size)
+            Bn, Hn, mask, Tn = to_inputs(B, H_known, T, warm, norm, device)
+            loss = seq_loss(model(Bn, Hn, mask, Tn), _t(norm.norm_H(H), device), 1.0 - mask)
+            opt.zero_grad()
+            loss.backward()
+            if cfg.grad_clip > 0:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
+            opt.step()
+            run += loss.item()
+        sched.step()
+        row = {"epoch": epoch, "lr": opt.param_groups[0]["lr"], "train_loss": run / steps}
+        if vseg is not None and (epoch % cfg.val_every == 0 or epoch == cfg.epochs):
+            row["val_official"] = official_val(model, vseg, norm, device)
+            if select and row["val_official"] < best["score"]:
+                best = {"score": row["val_official"], "epoch": epoch,
+                        "state": copy.deepcopy({k: v.detach().cpu() for k, v in model.state_dict().items()})}
+        history.append(row)
+    if select:
+        model.load_state_dict(best["state"])
+    else:
+        best = {"score": history[-1].get("val_official", float("nan")), "epoch": cfg.epochs}
+    return {"best_epoch": best["epoch"], "best_val": best["score"], "history": history,
+            "train_minutes": round((time.time() - t0) / 60, 1)}
+
+
+def save_run(run_dir: Path, model, norm: NormParams, history, meta: dict) -> None:
+    run_dir.mkdir(parents=True, exist_ok=True)
+    save_checkpoint(run_dir / "model.pt", model.cpu(), "s4d_seq", norm, meta=meta)
+    pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
+    write_json(run_dir / "config.json", {**meta, "norm": norm.to_dict()})
+
+
+def write_and_score(pred: np.ndarray, sub_dir: Path, letter: str) -> dict:
+    """Write a submission-format ``H_Material <L>.csv`` and score it as the organizers would,
+    from the written file."""
+    sub_dir.mkdir(parents=True, exist_ok=True)
+    np.savetxt(sub_dir / f"H_Material {letter}.csv", pred, delimiter=",", fmt="%.7g")
+    return score_material(pd.read_csv(sub_dir / f"H_Material {letter}.csv", header=None).to_numpy(), letter)
+
+
 def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> dict:
     seed_everything(cfg.seed)
     device = pick_device(cfg.device)
@@ -192,54 +270,16 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         vseg = zero_start_segments(va_b, seed=cfg.split_seed + 3)
     else:
         vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
-    if len(vseg) > cfg.val_segments:
-        keep = np.random.default_rng(cfg.split_seed).choice(len(vseg), cfg.val_segments, replace=False)
-        keep = keep[np.argsort(vseg.warmups[keep], kind="stable")]
-        vseg = D.TestSet(vseg.B[keep], vseg.H_padded[keep], vseg.T[keep], vseg.H_true[keep], name="val")
+    vseg = subsample(vseg, cfg.val_segments, cfg.split_seed)
 
     model = build_model("s4d_seq", {**SIZES[cfg.size], "h_input": cfg.h_input}).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.epochs, eta_min=cfg.lr * 0.02)
-    rng = np.random.default_rng(cfg.seed + 100)
-    best = {"score": float("inf"), "epoch": 0, "state": None}
-    history, t0 = [], time.time()
-    steps = max(1, cfg.segments_per_epoch // cfg.batch_size)
-    for epoch in range(1, cfg.epochs + 1):
-        model.train()
-        run = 0.0
-        for _ in range(steps):
-            B, H, T = sampler.draw(cfg.batch_size)
-            warm = rng.choice(warmups, size=cfg.batch_size)
-            H_known = H.copy()
-            if zero_start:
-                H_known[:, 0] = 0.0  # the test gives H(1) = 0, not the measured value
-            Bn, Hn, mask, Tn = to_inputs(B, H_known, T, warm, norm, device)
-            loss = seq_loss(model(Bn, Hn, mask, Tn), _t(norm.norm_H(H), device), 1.0 - mask)
-            opt.zero_grad()
-            loss.backward()
-            if cfg.grad_clip > 0:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
-            opt.step()
-            run += loss.item()
-        sched.step()
-        row = {"epoch": epoch, "lr": opt.param_groups[0]["lr"], "train_loss": run / steps}
-        if epoch % cfg.val_every == 0 or epoch == cfg.epochs:
-            row["val_official"] = official_val(model, vseg, norm, device)
-            if row["val_official"] < best["score"]:
-                best = {"score": row["val_official"], "epoch": epoch,
-                        "state": copy.deepcopy({k: v.detach().cpu() for k, v in model.state_dict().items()})}
-        history.append(row)
-
-    model.load_state_dict(best["state"])
-    run_dir.mkdir(parents=True, exist_ok=True)
-    meta = {"train_config": asdict(cfg), "material": letter, "best_epoch": best["epoch"],
-            "best_val_official": best["score"], "warmups": warmups, "zero_start": zero_start,
+    r = fit(model, cfg, make_draw(sampler, warmups, zero_start, cfg.seed + 100), vseg, norm, device)
+    meta = {"train_config": asdict(cfg), "material": letter, "best_epoch": r["best_epoch"],
+            "best_val_official": r["best_val"], "warmups": warmups, "zero_start": zero_start,
             "n_train_seqs": len(sampler.rows), "n_val_segments": len(vseg)}
-    save_checkpoint(run_dir / "model.pt", model.cpu(), "s4d_seq", norm, meta=meta)
-    pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
-    write_json(run_dir / "config.json", {**meta, "norm": norm.to_dict()})
-    return {"model": model, "norm": norm, "best_epoch": best["epoch"], "best_val": best["score"],
-            "train_minutes": round((time.time() - t0) / 60, 1), "n_train_seqs": len(sampler.rows),
+    save_run(run_dir, model, norm, r["history"], meta)
+    return {"model": model, "norm": norm, "best_epoch": r["best_epoch"], "best_val": r["best_val"],
+            "train_minutes": r["train_minutes"], "n_train_seqs": len(sampler.rows),
             "n_params": count_parameters(model), "test": test, "warmups": warmups}
 
 
@@ -281,10 +321,7 @@ def main(argv=None) -> int:
                 r = train_one(cfg, L, args.packed, run_dir)
                 device = pick_device(args.device)
                 pred = predict(r["model"].to(device), r["test"], r["norm"], device)
-                sub = args.runs / f"seed{seed}" / tag / "Result"
-                sub.mkdir(parents=True, exist_ok=True)
-                np.savetxt(sub / f"H_Material {L}.csv", pred, delimiter=",", fmt="%.7g")
-                official = score_material(pd.read_csv(sub / f"H_Material {L}.csv", header=None).to_numpy(), L)
+                official = write_and_score(pred, args.runs / f"seed{seed}" / tag / "Result", L)
                 keep = args.out / "models" / f"{tag}_s{seed}_{L}"
                 keep.mkdir(parents=True, exist_ok=True)
                 for f in ("model.pt", "history.csv", "config.json"):
