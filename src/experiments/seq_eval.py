@@ -6,6 +6,9 @@ leaderboard scorer), but trained the way it is evaluated:
 
 - each training sample is a random 1,000-step segment with a random warm-up, drawn from the
   test set's own warm-up lengths (100 / 500 / 900; Material C: 1, the §9 item 7 fix);
+- Material C's test segments all start at a zero crossing of H and give only H(1) = 0, so
+  for C (detected from the test inputs, ``is_zero_start``) training and validation segments
+  start at zero crossings of H and the known H(1) is set to 0;
 - the model sees B over the whole segment and H only inside the warm-up (plus a mask), and
   predicts H at every step in one pass;
 - the loss is computed on the predicted region only, as a per-sequence relative RMS error
@@ -61,16 +64,36 @@ class SeqTrainConfig:
     device: str = "mps"
 
 
-class SegmentSampler:
-    """Draws random (B, H, T) 1,000-step segments from raw buckets, uniformly over sequences."""
+def zero_h_starts(h: np.ndarray, L: int, seg: int = SEG) -> np.ndarray:
+    """Segment starts at the zero crossings of H: for each sign change between steps i-1 and i,
+    whichever of the two is closer to 0. Only starts with a full segment after them."""
+    h = h[:L]
+    i = np.flatnonzero(h[:-1] * h[1:] <= 0) + 1
+    i = np.where(np.abs(h[i - 1]) < np.abs(h[i]), i - 1, i)
+    return np.unique(i[i <= L - seg])
 
-    def __init__(self, buckets, seed: int):
-        self.rows = []  # (bucket index, row, valid length)
+
+def is_zero_start(test: D.TestSet) -> bool:
+    """Material C's test condition, read from the test inputs only: a 1-step warm-up whose
+    known value is H(1) = 0. Every C segment starts at an H zero crossing (measured
+    |H(1)| <= 0.21 A/m), so training and validation segments must start there too."""
+    return bool(np.all(test.warmups == 1) and np.all(test.H_padded[:, 0] == 0))
+
+
+class SegmentSampler:
+    """Draws random (B, H, T) 1,000-step segments from raw buckets, uniformly over sequences.
+    With ``zero_start`` every segment starts at a zero crossing of H (``zero_h_starts``)."""
+
+    def __init__(self, buckets, seed: int, zero_start: bool = False):
+        self.rows = []  # (bucket index, row, valid length, candidate starts or None)
         self.buckets = buckets
         for bi, b in enumerate(buckets):
             for r, L in enumerate(b.valid_lengths()):
-                if int(L) >= SEG:
-                    self.rows.append((bi, r, int(L)))
+                if int(L) < SEG:
+                    continue
+                starts = zero_h_starts(b.H[r], int(L)) if zero_start else None
+                if starts is None or len(starts):
+                    self.rows.append((bi, r, int(L), starts))
         if not self.rows:
             raise ValueError("no training sequence has 1,000 valid steps")
         self.rng = np.random.default_rng(seed)
@@ -81,11 +104,27 @@ class SegmentSampler:
         H = np.empty((n, SEG), np.float32)
         T = np.empty((n,), np.float32)
         for i, k in enumerate(pick):
-            bi, r, L = self.rows[k]
-            s = self.rng.integers(0, L - SEG + 1)
+            bi, r, L, starts = self.rows[k]
+            s = self.rng.integers(0, L - SEG + 1) if starts is None else starts[self.rng.integers(len(starts))]
             b = self.buckets[bi]
             B[i], H[i], T[i] = b.B[r, s:s + SEG], b.H[r, s:s + SEG], b.T[r]
         return B, H, T
+
+
+def zero_start_segments(buckets, seed: int, name: str = "val") -> D.TestSet:
+    """Material C-style validation set: one segment per sequence, starting at a random zero
+    crossing of H, 1-step warm-up padded as H(1) = 0 (as in the official C test)."""
+    sampler = SegmentSampler(buckets, seed, zero_start=True)
+    rng = np.random.default_rng(seed)
+    Bs, Hs, Ts = [], [], []
+    for bi, r, L, starts in sampler.rows:
+        s = starts[rng.integers(len(starts))]
+        b = buckets[bi]
+        Bs.append(b.B[r, s:s + SEG]), Hs.append(b.H[r, s:s + SEG]), Ts.append(b.T[r])
+    H = np.stack(Hs)
+    Hp = np.full_like(H, np.nan, dtype=np.float64)
+    Hp[:, 0] = 0.0
+    return D.TestSet(np.stack(Bs), Hp, np.asarray(Ts), H, None, name=name)
 
 
 def fit_norm(buckets) -> NormParams:
@@ -98,14 +137,16 @@ def fit_norm(buckets) -> NormParams:
     return NormParams(mB, sB, mH, sH, mH, sH, mB, sB, mT, sT if sT > 1e-12 else 1.0)
 
 
-def to_tensors(B, H, T, warm, norm: NormParams, device):
-    """Normalized model inputs for segments with per-row warm-up lengths ``warm``."""
+def _t(x, device):
+    return torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)).to(device)
+
+
+def to_inputs(B, H_known, T, warm, norm: NormParams, device):
+    """Normalized model inputs (B, H·mask, mask, T) for per-row warm-up lengths ``warm``."""
     L = B.shape[1]
     mask = (np.arange(L)[None, :] < warm[:, None]).astype(np.float32)
-    Hn = np.where(mask > 0, norm.norm_H(np.nan_to_num(H)), 0.0).astype(np.float32)
-    t = lambda x: torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)).to(device)
-    return (t(norm.norm_B(B)), t(Hn), t(mask), t(norm.norm_T(T)).reshape(-1, 1),
-            t(norm.norm_H(np.nan_to_num(H))), t(1.0 - mask))
+    Hn = np.where(mask > 0, norm.norm_H(np.nan_to_num(H_known)), 0.0)
+    return _t(norm.norm_B(B), device), _t(Hn, device), _t(mask, device), _t(norm.norm_T(T), device).reshape(-1, 1)
 
 
 def seq_loss(pred, target, pmask):
@@ -123,7 +164,7 @@ def predict(model, test: D.TestSet, norm: NormParams, device, batch: int = 256) 
     out = test.H_padded.copy()
     for s in range(0, len(test), batch):
         sl = slice(s, s + batch)
-        Bn, Hn, mask, Tn, _, _ = to_tensors(test.B[sl], test.H_padded[sl], test.T[sl], w[sl], norm, device)
+        Bn, Hn, mask, Tn = to_inputs(test.B[sl], test.H_padded[sl], test.T[sl], w[sl], norm, device)
         y = norm.denorm_out(model(Bn, Hn, mask, Tn).cpu().numpy().astype(np.float64))
         for i, row in enumerate(range(s, min(s + batch, len(test)))):
             out[row, w[row]:] = y[i, w[row]:]
@@ -144,8 +185,12 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
     buckets = D.load_raw_material(packed, letter)
     tr_b, va_b = D.split_raw(buckets, (0.9, 0.1), seed=cfg.split_seed)
     norm = fit_norm(tr_b)
-    sampler = SegmentSampler(tr_b, seed=cfg.seed)
-    vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
+    zero_start = is_zero_start(test)
+    sampler = SegmentSampler(tr_b, seed=cfg.seed, zero_start=zero_start)
+    if zero_start:
+        vseg = zero_start_segments(va_b, seed=cfg.split_seed + 3)
+    else:
+        vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
     if len(vseg) > cfg.val_segments:
         keep = np.random.default_rng(cfg.split_seed).choice(len(vseg), cfg.val_segments, replace=False)
         keep = keep[np.argsort(vseg.warmups[keep], kind="stable")]
@@ -164,8 +209,11 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         for _ in range(steps):
             B, H, T = sampler.draw(cfg.batch_size)
             warm = rng.choice(warmups, size=cfg.batch_size)
-            Bn, Hn, mask, Tn, target, pmask = to_tensors(B, H, T, warm, norm, device)
-            loss = seq_loss(model(Bn, Hn, mask, Tn), target, pmask)
+            H_known = H.copy()
+            if zero_start:
+                H_known[:, 0] = 0.0  # the test gives H(1) = 0, not the measured value
+            Bn, Hn, mask, Tn = to_inputs(B, H_known, T, warm, norm, device)
+            loss = seq_loss(model(Bn, Hn, mask, Tn), _t(norm.norm_H(H), device), 1.0 - mask)
             opt.zero_grad()
             loss.backward()
             if cfg.grad_clip > 0:
@@ -184,7 +232,8 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
     model.load_state_dict(best["state"])
     run_dir.mkdir(parents=True, exist_ok=True)
     meta = {"train_config": asdict(cfg), "material": letter, "best_epoch": best["epoch"],
-            "best_val_official": best["score"], "warmups": warmups, "n_train_seqs": len(sampler.rows)}
+            "best_val_official": best["score"], "warmups": warmups, "zero_start": zero_start,
+            "n_train_seqs": len(sampler.rows), "n_val_segments": len(vseg)}
     save_checkpoint(run_dir / "model.pt", model.cpu(), "s4d_seq", norm, meta=meta)
     pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
     write_json(run_dir / "config.json", {**meta, "norm": norm.to_dict()})

@@ -64,6 +64,23 @@ def test_predict_keeps_warmup_and_fills_region():
         np.testing.assert_array_equal(out[i, :w[i]], H[i, :w[i]])
 
 
+def test_zero_crossing_starts():
+    from src.experiments.seq_eval import SegmentSampler, is_zero_start, zero_h_starts
+    t = np.arange(3000)
+    h = 10 * np.sin(2 * np.pi * (t + 0.3) / 250)
+    s = zero_h_starts(h, len(h))
+    assert len(s) and s.max() <= 2000 and np.all(np.abs(h[s]) < 10 * np.sin(np.pi / 250) + 1e-9)
+    b = D.RawBucket(material="C", bucket=1, B=(h / 100)[None].astype(np.float32),
+                    H=h[None].astype(np.float32), T=np.array([25.0], np.float32))
+    _, H, _ = SegmentSampler([b], seed=0, zero_start=True).draw(32)
+    assert np.all(np.abs(H[:, 0]) < 0.2)
+    Hp = np.full((2, 1000), np.nan)
+    Hp[:, 0] = 0.0
+    assert is_zero_start(D.TestSet(np.zeros((2, 1000)), Hp, np.zeros(2), np.zeros((2, 1000))))
+    Hp[:, :100] = 0.0
+    assert not is_zero_start(D.TestSet(np.zeros((2, 1000)), Hp, np.zeros(2), np.zeros((2, 1000))))
+
+
 def test_train_smoke(tmp_path):
     """train_one on a tiny fake packed material runs end to end and saves a loadable model."""
     import h5py

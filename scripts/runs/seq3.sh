@@ -4,6 +4,8 @@
 # Trained on random 1,000-step segments with the test set's own warm-ups (C: 1 step),
 # loss on the predicted region only, no H noise, no rollout. Same split (split-seed 1).
 # Pilot (D, seed 1, 40 epochs): s 51.8 %, m 33.1 %; m took 1.8 min, still improving.
+# Material C segments start at zero crossings of H, as its test segments do (RESEARCH_LOG 5.8).
+# Launched as A B D E first, then this script again for C (finished rows are skipped).
 cd "/Users/agarwalh1/Library/CloudStorage/OneDrive-Leidos-LeidosCorpUS/Desktop/CMSC798" || exit 1
 echo "start $(date '+%H:%M')"
 ~/.venvs/magnet-ssm/bin/python -u -m src.experiments.seq_eval \
