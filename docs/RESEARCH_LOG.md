@@ -528,7 +528,7 @@ Findings:
 - **Holding the value does not fix it** [measured]: the hold models use the anchor less at the
   boundary and keep a constant fraction of it to step 900, a stale value that never expires.
 - The direct fixes are an explicit anchor at the boundary with decay the model controls, offset
-  calibration of the prediction to the last known H (Hefei, LITERATURE_REVIEW §9 item 6), or a
+  calibration of the prediction to the last known H (Southeast1; LITERATURE_REVIEW §9 item 6), or a
   loss weight on the first steps [inferred, not run].
 
 ## 6. Decisions log
