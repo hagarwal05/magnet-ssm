@@ -60,7 +60,7 @@ boundary, divided by ε. 1 means the offset is fully carried, 0 means it is igno
 - Contrast with the step models (RESEARCH_LOG 5.7): there, the fed-back H carried 0.93 of an
   offset and errors compounded. The whole-sequence model sits at the other extreme, using too
   little of the anchor. The right input is the anchor at the boundary, with a decay the model
-  controls [inferred]. Hefei-style offset calibration of the prediction to the last known H, or
+  controls [inferred]. Offset calibration of the prediction to the last known H (Southeast1), or
   a loss term on the first steps, are the direct fixes (LITERATURE_REVIEW §9 item 6).
 
 Decision: keep `h_input = "masked"` (RESEARCH_LOG §6).
