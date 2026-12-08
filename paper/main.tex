@@ -1,10 +1,14 @@
-% Workshop-style draft (IEEE TPEL / IEEEtran). Structure only: no results are filled in.
-% Every number must come from results/ tables produced by src/experiments; see docs/reference_audit.md.
+% Workshop-style draft (IEEE TPEL / IEEEtran), first full draft 2026-12-08.
+% Every number is copied from a committed results/ file; the source is given in a comment next
+% to each table or claim. Sections marked [PENDING] wait for runs that are still in progress
+% (docs/RESEARCH_LOG.md 5.9-5.11). Do not edit numbers here without updating their source.
 \documentclass[journal]{IEEEtran}
-\usepackage{amsmath,graphicx,booktabs,siunitx}
+\usepackage{amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\graphicspath{{../results/}}
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
-\title{Small State-Space Models for Transient Magnetic Hysteresis:\\
-Accuracy--Size Trade-off and Cross-Material Generalization}
+\title{Train as You Infer: A Thousand-Parameter State-Space Model\\
+for Transient Magnetic Hysteresis}
 \author{Harshil~Agarwal and Mohammad~Nayeem~Teli%
 \thanks{Department of Computer Science, University of Maryland, College Park.}}
 
@@ -12,55 +16,287 @@ Accuracy--Size Trade-off and Cross-Material Generalization}
 \maketitle
 
 \begin{abstract}
-TODO after experiments. State: task (MagNet Challenge 2, $H'(t)=f(B,H,B',T)$), model (S4D),
-the two questions, the headline numbers with their metric and test set, and the caveats.
+MagNet Challenge 2 asks for the magnetic field $H(t)$ of a ferrite core under arbitrary
+transient flux density $B(t)$, given a short known prefix of $H$. We study how far a very small
+structured state-space model (S4D) can go on this task, scored with the organizers' metric on
+the official five-material test set, so that every number is comparable to the 32-team
+leaderboard. Trained the way the official baseline is, one step at a time and rolled out on its
+own predictions, a 1,001-parameter S4D reaches 50.8\,\% 95th-percentile sequence error. We
+trace the gap to the feedback path: a near-unit gain on fed-back $H$ lets early errors compound.
+Removing that path, with an S4D that reads the whole excitation and the known prefix in one
+causal pass, halves the error to 23.5\,\% at 1,017 parameters (three seeds, $\pm$0.3), with
+energy error 5.1\,\%, rank 8 of 37, and an error that no longer grows along the forecast. With
+the feedback removed, model size matters again: 205 parameters give 38.4\,\%. We also find that
+the ``no past $H$'' material's test segments all start at a zero crossing of $H$, and training
+on segments that do the same is necessary for that material. \pending{RQ2 sentence, 5.10.}
 \end{abstract}
 
 \section{Introduction}
-% Core loss, why transients, MagNet Challenge 2, gap: SSMs barely used by the 32 teams.
+% Sources: docs/LITERATURE_REVIEW.md sections 1-4 and 8.
+Magnetic components dominate the size and loss of power converters, and designers increasingly
+need the full time-domain $B$--$H$ trajectory under non-sinusoidal and transient excitation,
+not only a steady-state loss figure \cite{whymagnet,howmagnet}. The MagNet program turned this
+into an open benchmark: MagNet Challenge~2 (MC2) provides measured transient $B$, $H$ and
+temperature for ten known ferrites and asks teams to predict $H$ for five new materials from a
+known prefix \cite{mc2repo,magnetxdb}. Thirty-two teams submitted; the leaderboard ranks them by
+the 95th percentile of a per-sequence relative error on a hidden test set \cite{mc2eval}.
 
-\section{Task and Evaluation}
-% 16 MHz sequences, 1000-step segments, variable warm-up read per sequence.
-% Two metric families (docs/reference_audit.md section 3):
-%   tutorial-3: RMSE / mean|H|, energy NRMSE over full span;
-%   grading:    RMS(err) / RMS(H), per-sequence energy error over predicted segment / core loss.
-% Headline = 95th percentile. Leaderboard comparisons only with the grading family on A--E.
+Structured state-space models (SSMs) such as S4 and its diagonal variant S4D
+\cite{s4,s4d} are a natural fit: their linear modes are the discretized form of the first-order
+circuit models used for magnetic materials, they are parameter-efficient, and their convolution
+form trains in parallel over long sequences. To our knowledge no MC2 entry used one. We ask two
+questions. \textbf{RQ1:} how accurate can an S4D be at a few hundred to a thousand parameters?
+\textbf{RQ2:} how well does it transfer to materials it never trained on?
 
-\section{Model}
-% Dual input window (B,H) -> pointwise lift -> L x S4D blocks (diagonal SSM, ZOH, S4D-Lin init)
-% -> last-step features ++ [B_next, T] -> MLP. Parameter count formula vs d_model, n_layers.
-% Training: teacher-forced next-step MSE; selection by rollout p95 on validation segments.
+Our contributions are: (i) a matched comparison of S4D against recurrent baselines on the
+official MC2 protocol, with a scorer verified against the organizers' published scores, three
+seeds and paired tests; (ii) a diagnosis, on the official test, of why the step-by-step
+formulation used by the official baseline fails for small models, separating one-step error,
+early compounding and long-horizon accumulation for our models and fourteen re-scored teams;
+(iii) a whole-sequence S4D that removes the feedback path and halves the error at about a
+thousand parameters; and (iv) the observation that one test material's segments all start at an
+$H$ zero crossing, which a training sampler must reproduce.
 
-\section{Reproduction of the Baseline}
-% Gate: tutorial-3 model (2,399 params) reproduced exactly (33.27 / 16.13 / 39.78).
-% Retrained 771-param dual LSTM on our split as the small-model reference.
+\section{Task, Data and Evaluation}
+% Sources: docs/RESEARCH_LOG.md sections 2-3; docs/reference_audit.md sections 3, 4, 7, 8.
+\subsection{Task}
+Each test segment has 1,000 steps sampled at 16\,MHz (62.5\,ns per step). The model receives
+$B$ over the whole segment, the temperature $T$, and the true $H$ over a known prefix of $w$
+steps, and predicts $H$ for the remaining $1{,}000-w$ steps. For four of the five test materials
+the prefix is $w\in\{100,500,900\}$ in equal thirds; Material~C (``no past $H$'') gives only
+$H(1)=0$ \cite{mc2webinar6}.
 
-\section{RQ1: Accuracy vs. Model Size}
-% Figure: results/size_sweep/error_vs_params_<M>.pdf. Table: size_sweep_summary.csv.
+\subsection{Data}
+We use the MagNetX database \cite{magnetxdb}: per-material training sequences (2,016 to 32,016
+steps, seven frequency buckets, three temperatures) for the ten known materials and for the five
+test materials A--E (3C92, 3C95, FEC007, FEC014, T37), and the official A--E test segments with
+ground truth. Material~A has only 105 training sequences. All splits are by sequence (90/10 train
+and validation, fixed split seed, stratified by frequency bucket); the test segments do not occur
+in the training data. The organizers' pretest sets are cut from the training sequences, so we do
+not use them as a test.
 
-\section{RQ2: Generalization to Unseen Materials}
-% Figure: results/cross_material/cross_material_seq_rms_p95.pdf.
-% Zero-shot vs few-shot fine-tune vs in-domain.
+\subsection{Metric}
+For each test sequence the error is $\mathrm{RMS}(H_\text{pred}-H_\text{meas})/\mathrm{RMS}(H_\text{meas})$
+over the predicted region. The material score is the 95th percentile (MATLAB \texttt{prctile})
+within each warm-up block, averaged over blocks; the headline is the mean over A--E. The energy
+error is the per-sequence error in $\oint H\,dB$ over the predicted region, divided by the
+measured core loss of the full excitation, aggregated the same way \cite{mc2eval}. Our scorer
+reproduces the published per-material scores of four teams to four decimals (e.g.\ Hefei
+9.1727\,\% / 1.5654\,\%), so our numbers are directly comparable to the leaderboard.
 
-\section{Autoregressive Drift}
-% Figure: drift curves; error vs steps after warm-up, by warm-up length.
+\section{Models and Training}
+% Sources: docs/RESEARCH_LOG.md sections 4.2-4.3; src/models/ssm.py, s4d_seq.py.
+\subsection{S4D layer}
+Each layer applies, per channel, a diagonal SSM with $d_\text{state}/2$ complex-conjugate modes,
+S4D-Lin initialization $A_n=-\tfrac12+i\pi n$, a learned step $\Delta$ and zero-order-hold
+discretization \cite{s4d,s4repo}, written in real arithmetic and applied as a causal convolution
+with a skip term. Blocks are pre-LayerNorm $\to$ SSM $\to$ GELU $\to$ GLU, with residual
+connections.
+
+\subsection{Step-by-step formulation}
+Following the official baseline \cite{mc2repo}, the model reads an 80-step window of past $B$
+and $H$, the next $B$ and $T$, and predicts the next $H$. At test time the prediction is fed back
+into the $H$ window for up to 900 steps. We train two S4D sizes, 205 parameters (width 4, one
+layer, state 8) and 1,001 (width 8, two layers, state 16), and retrain the official 771-parameter
+dual-LSTM under the same recipe. Training is next-step MSE with Gaussian noise ($\sigma=0.1$) on
+the $H$ history, then a $K=32$ step rollout loss backpropagated through the rollout
+\cite{ribeiro2018}; checkpoints are selected on validation rollouts.
+
+\subsection{Whole-sequence formulation}
+The whole-sequence S4D reads a 1,000-step segment at once. Its six input channels per step are
+$B_t$, $\Delta B_t$, $\Delta^2B_t$, $H_t m_t$, $m_t$ and $T$, where $m_t=1$ inside the known
+prefix and $0$ after it. The SSM stack is causal, so the output at step $t$ depends on $B$ up to
+$t$ and on $H$ only inside the prefix; a tanh MLP head maps the features to $H_t$ at every step.
+There is no fed-back prediction, so training and inference are the same computation: each
+training sample is a random 1,000-step segment with a prefix length drawn from the test's own
+values, and the loss is the squared per-sequence relative RMS error on the predicted region
+only, i.e.\ the official metric squared. The convolution is computed by FFT over the segment; the
+timescale initialization $\Delta\in[10^{-3},10^{-1}]$ covers roughly 20--2,000 steps. Sizes are
+205 parameters (width 4, one layer, state 8) and 1,017 (width 8, two layers, state 16). Training
+is AdamW, learning rate $3\cdot10^{-3}$ with cosine decay, 200 epochs of 8,192 segments, and
+selection by the official metric on 500 validation segments. One model is trained per material.
+
+\subsection{Material C sampler}
+\label{sec:c}
+Every Material~C test segment starts at a zero crossing of $H$ ($|H(1)|\le0.21$\,A/m) with an
+excitation that grows about $2.6\times$ over the segment. Random training segments have neither
+property ($|H(1)|/\max|H|$ median 0.39, growth $1.4\times$); segments starting at a zero crossing
+of $H$ match both (0.002, $2.7\times$). For a test set whose prefix is the single value $H(1)=0$
+we therefore draw training and validation segments that start at zero crossings of $H$, and set
+the known $H(1)$ to 0. This property was measured on the test ground truth; it agrees with the
+organizers' description of the material but it informed a training choice, and we report it as
+such.
+% Source: docs/RESEARCH_LOG.md 5.8 (table of |H(1)|/max|H|, |B(1)|/max|B|, ramp).
+
+\section{RQ1: Accuracy versus Size}
+% Source: results/seq_AtoE/README.md, results/seq_AtoE/summary.csv, results/seeds3/README.md.
+\begin{table}[t]
+\centering
+\caption{Official A--E sequence and energy error (95th percentile, \%, mean over A--E), mean
+$\pm$ s.d.\ over three seeds. Rank among the 32 MC2 teams and our five models.}
+\label{tab:main}
+\begin{tabular}{@{}lrccr@{}}
+\toprule
+Model & Params & Sequence & Energy & Rank \\
+\midrule
+Whole-seq.\ S4D (ours) & 1,017 & \textbf{23.5 $\pm$ 0.3} & 5.1 $\pm$ 0.2 & 8 \\
+Whole-seq.\ S4D (ours) & 205 & 38.4 $\pm$ 3.2 & 10.1 $\pm$ 0.6 & 16 \\
+Step-by-step S4D (ours) & 1,001 & 50.8 $\pm$ 5.1 & 16.0 $\pm$ 0.8 & 21 \\
+Step-by-step S4D (ours) & 205 & 52.4 $\pm$ 3.3 & 19.6 $\pm$ 6.6 & 23 \\
+Dual-LSTM, retrained & 771 & 64.0 $\pm$ 5.9 & 14.9 $\pm$ 2.5 & 26 \\
+\midrule
+Hefei \cite{hefei} & 6,564 & 9.2 & 1.6 & 1 \\
+SiegenPaderborn \cite{rhino} & 325 & 20.4 & 3.4 & 6 \\
+XJTU1 & 1.35\,M & 22.5 & 3.6 & 7 \\
+Sydney & 4,777 & 24.6 & 5.4 & 9 \\
+Cambridge & 1,182 & 37.0 & 9.2 & 15 \\
+Georgia Tech \cite{gatech} & 83 & 38.8 & 8.0 & 17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Per-material sequence error (\%, mean over three seeds).}
+\label{tab:mat}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model (params) & A & B & C & D & E \\
+\midrule
+Whole-seq.\ S4D (1,017) & 32.0 & 19.2 & 17.6 & 25.4 & 23.2 \\
+Whole-seq.\ S4D (205) & 45.8 & 29.1 & 35.9 & 41.3 & 39.9 \\
+Step-by-step S4D (1,001) & 99.0 & 31.6 & 47.2 & 30.6 & 45.7 \\
+Step-by-step S4D (205) & 91.6 & 24.4 & 57.3 & 35.6 & 53.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} gives the official scores and Fig.~\ref{fig:size} places them on the
+leaderboard. Under the step-by-step formulation, the S4D beats the matched dual-LSTM with fewer
+parameters ($-11.6$ points for 205 parameters, better on 14 of 15 material--seed pairs, exact
+paired sign-flip $p=0.001$), but the two S4D sizes are indistinguishable ($-1.6$ points,
+$p=0.61$) and both sit near rank 20. The whole-sequence S4D at 1,017 parameters scores
+23.5\,\%, better than its step-by-step counterpart on all 15 pairs ($-27.3$ points, $p=10^{-4}$),
+with energy error falling from 16.0 to 5.1\,\% and the seed spread from 5.1 to 0.3 points. It
+ranks 8th of 37, between XJTU1 (1.35\,M parameters) and Sydney (4,777). Among entries under
+10,000 parameters only Hefei and SiegenPaderborn are ahead; SiegenPaderborn reaches 20.4\,\%
+with 325 parameters, so we do not claim the small-model frontier. With the feedback removed,
+size pays: 1,017 parameters beat 205 on every pair ($-14.9$ points, $p=10^{-4}$).
+Table~\ref{tab:mat} shows the gain is largest on Material~A (98 training sequences in our split):
+99.0 to 32.0\,\%, so the step models' failure there was a rollout failure, not only a small-data
+one.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{seq_AtoE/error_vs_params.pdf}
+\caption{Official A--E sequence error against parameters per material, our models (seed mean,
+bars min--max) and the 32 MC2 submissions, scored by the same scorer.}
+\label{fig:size}
+\end{figure}
+
+\pending{size-matched GRU baseline in the whole-sequence harness, 1,056 params (5.11).}
+
+\section{Why the Step-by-Step Models Fail}
+% Sources: results/drift/README.md, results/diagnostics/README.md, docs/RESEARCH_LOG.md 5.6-5.8.
+The official score is aggregated per warm-up block, and the three blocks are disjoint sets of
+sequences, so block scores cannot show how a single forecast evolves. We instead follow the same
+sequences along the forecast: on the 100-step-prefix block of A, B, D and E, we compute the
+relative RMS error in each 100-step window (normalized by the RMS of $H$ over the whole predicted
+region), the 95th percentile over sequences, and the mean over materials, for our models and for
+fourteen re-scored submissions (Fig.~\ref{fig:fore}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{drift/forecast_windows.pdf}
+\caption{95th-percentile error per 100-step window after a 100-step prefix (A, B, D, E). Ours:
+seed means. Gray: MC2 submissions.}
+\label{fig:fore}
+\end{figure}
+
+The step-by-step S4D's first-step error (15.7\,\%) matches that of Tianjin (16.7\,\%), the
+submission closest to our scheme, but it doubles within ten fed-back steps (31.1\,\%) and adds
+38 points over the forecast; the non-autoregressive submissions add 2--5. Three diagnostics on
+the saved checkpoints locate the mechanism. Shifting the whole fed-back $H$ window by
+$\varepsilon$ moves the next prediction by $0.93\varepsilon$ (0.83--0.98 over 36 runs), so the
+models integrate fed-back $H$ rather than re-deriving it from $B$; an offset of half a standard
+deviation retains 51--60\,\% of its size after 100 closed-loop steps for the S4Ds. The rollout
+stage cuts late-window error by 22--30 points but leaves steps 1--10 unchanged. History noise
+buys stability at the cost of one-step accuracy (9.6--12.4\,\% without noise, 15.6--18.9\,\%
+with). This is exposure bias in the sense of \cite{exposurebias,scheduledsampling}, and the
+standard remedies did not remove it.
+
+The whole-sequence S4D is the intervention that tests this diagnosis: with no feedback path, its
+error changes by $+3.9$ points over the forecast for 1,017 parameters and $-2.4$ for 205, in the
+range of the non-autoregressive submissions. Its weak point moves to the start: the first-step
+error is 41.2\,\%, falling to 25.5\,\% by steps 51--100, because the last known $H$ must be
+carried across the boundary by the SSM state instead of being read directly. \pending{held
+last-known-$H$ input ablation (5.9).}
+
+\section{RQ2: Unseen Materials}
+\pending{5.10: one whole-sequence S4D trained on the ten known materials, scored on A--E
+zero-shot, after fine-tuning on 10 target sequences, after fine-tuning on the full target split,
+and against the same model trained from scratch on the same 10 sequences; the in-domain
+reference is Table~\ref{tab:mat}.}
 
 \section{Limitations}
-% Subset of materials; own held-out split vs leaderboard A--E; single architecture.
+% Source: docs/RESEARCH_LOG.md section 7.
+One training recipe per model family was used, set from a short pilot on one material and not
+tuned. The paired tests treat material--seed pairs as independent, which they are not fully. The
+Material~C sampler uses a property measured on that material's test ground truth
+(Section~\ref{sec:c}). Material~A has 98 training sequences in our split and the largest
+uncertainty. The 205-parameter whole-sequence model is unstable on Material~C across seeds
+(58.5, 22.6 and 26.5\,\%). The comparison with SiegenPaderborn's 325-parameter GRU is across
+different training pipelines; our own matched GRU baseline is \pending{5.11}. Compute was a
+laptop GPU (Apple M3 Pro); the 30 whole-sequence runs took 4.1 hours.
 
 \section{Conclusion}
+For transient hysteresis prediction at about a thousand parameters, how a structured SSM is
+trained matters more than its size. Rolled out step by step on its own predictions, a small S4D
+compounds its errors through a near-unit feedback gain; trained and run on whole segments as it
+is scored, the same family reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
+the error, with stable seeds and an error that does not grow along the forecast. Closing the
+remaining gap to the best small entries likely requires a better handover from the known prefix
+to the prediction.
 
 \bibliographystyle{IEEEtran}
-\begin{thebibliography}{9}
-\bibitem{mc}M. Chen et al., ``MagNet Challenge for data-driven power magnetics modeling,''
-\emph{IEEE Open J. Power Electron.}, 2024, doi: 10.1109/OJPEL.2024.3469916.
-\bibitem{magnetx}S. Wang et al., ``MagNetX: Foundation neural network models for simulating power
-magnetics in transient,'' in \emph{Proc. IEEE APEC}, 2025, pp. 2438--2445.
-\bibitem{magnetxdb}H. Kwon et al., ``MagNetX: Extending the MagNet database for modeling power
-magnetics in transient,'' in \emph{Proc. IEEE APEC}, 2025, pp. 566--572.
-\bibitem{s4d}A. Gu, A. Gupta, K. Goel, and C. R\'e, ``On the parameterization and initialization of
-diagonal state space models,'' in \emph{Proc. NeurIPS}, 2022.
-\bibitem{s4}A. Gu, K. Goel, and C. R\'e, ``Efficiently modeling long sequences with structured state
-spaces,'' in \emph{Proc. ICLR}, 2022.
+\begin{thebibliography}{99}
+% Full strings from docs/lit_notes/_source/writer_refs.py (keys in brackets).
+\bibitem{whymagnet}D. Serrano \emph{et al.}, ``Why MagNet: Quantifying the complexity of modeling
+power magnetic material characteristics,'' \emph{IEEE Trans. Power Electron.}, vol. 38, no. 11,
+pp. 14292--14316, Nov. 2023. [why-magnet]
+\bibitem{howmagnet}H. Li \emph{et al.}, ``How MagNet: Machine learning framework for modeling power
+magnetic material characteristics,'' \emph{IEEE Trans. Power Electron.}, vol. 38, no. 12, pp.
+15829--15853, Dec. 2023. [how-magnet]
+\bibitem{mc2repo}MagNet 2025 Organizing Team, ``MagNet Challenge 2,'' GitHub repository,
+https://github.com/minjiechen/magnetchallenge-2, commit ab4913c, 2026. [mc2-repo]
+\bibitem{mc2eval}MagNet 2025 Organizing Team, ``Evaluation\_Read.m'' (official MC2 scoring script)
+and A--E ground-truth data, accessed Nov. 3, 2026. [mc2-eval-script]
+\bibitem{mc2webinar6}H. Kwon \emph{et al.}, ``MagNet Challenge 2,'' Tutorial Session 6 (final
+evaluation), Oct. 30, 2025. [mc2-webinar6]
+\bibitem{magnetxdb}H. Kwon \emph{et al.}, ``MagNetX: Extending the MagNet database for modeling
+power magnetics in transient,'' in \emph{Proc. IEEE APEC}, 2025, pp. 566--572. [magnetx-db]
+\bibitem{s4}A. Gu, K. Goel, and C. R\'e, ``Efficiently modeling long sequences with structured
+state spaces,'' in \emph{Proc. ICLR}, 2022. [s4]
+\bibitem{s4d}A. Gu, A. Gupta, K. Goel, and C. R\'e, ``On the parameterization and initialization
+of diagonal state space models,'' in \emph{Proc. NeurIPS}, 2022. [s4d]
+\bibitem{s4repo}A. Gu \emph{et al.}, ``state-spaces/s4,'' GitHub repository,
+https://github.com/state-spaces/s4. [s4-repo]
+\bibitem{hefei}Y. Wang \emph{et al.}, ``Framework of LSTM-based direction-dependent asymmetric
+operator model for B-H prediction under transient excitations,'' \emph{IEEE Trans. Power
+Electron.}, vol. 41, no. 12, pp. 21230--21243, Dec. 2026. [hefei]
+\bibitem{rhino}H. Vater \emph{et al.}, ``RHINO-MAG: Recursive H-field inference based on observed
+magnetic flux density under dynamic excitation,'' \emph{IEEE Trans. Power Electron.}, early
+access, 2026, arXiv:2603.29745. [rhino]
+\bibitem{gatech}P. Chauhan \emph{et al.}, ``Dynamic magnetic modeling with magnetization,
+hysteresis, eddy, and displacement currents,'' \emph{IEEE Trans. Power Electron.}, vol. 41, no.
+12, pp. 20869--20873, 2026. [gatech]
+\bibitem{ribeiro2018}A. H. Ribeiro and L. A. Aguirre, ```Parallel training considered harmful?':
+Comparing series-parallel and parallel feedforward network training,'' \emph{Neurocomputing},
+vol. 316, pp. 222--231, 2018. [ribeiro2018]
+\bibitem{exposurebias}M. Ranzato, S. Chopra, M. Auli, and W. Zaremba, ``Sequence level training
+with recurrent neural networks,'' in \emph{Proc. ICLR}, 2016. [exposure-bias]
+\bibitem{scheduledsampling}S. Bengio, O. Vinyals, N. Jaitly, and N. Shazeer, ``Scheduled sampling
+for sequence prediction with recurrent neural networks,'' in \emph{Proc. NeurIPS}, 2015.
+[scheduled-sampling]
 \end{thebibliography}
 \end{document}

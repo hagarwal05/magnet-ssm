@@ -126,6 +126,36 @@ def plot_drift(curves: dict, out: Path, title: str = "Autoregressive drift") -> 
     _save(fig, out)
 
 
+def plot_forecast_windows(windows: pd.DataFrame, out: Path, ours: dict, teams: Sequence[str]) -> None:
+    """p95 error per 100-step window after the warm-up (results/drift/windows.csv).
+    ``ours``: label -> source row name, drawn in the categorical slots; ``teams`` in gray."""
+    cols = [c for c in windows.columns if c.startswith("p95_") and c.count("-") == 1]
+    mids = np.array([(int(c[4:].split("-")[0]) + int(c.split("-")[1])) / 2 for c in cols])
+    fig, ax = plt.subplots(figsize=(6.4, 4.4))
+    for t in teams:
+        r = windows[windows["source"] == t]
+        if len(r):
+            ax.plot(mids, r[cols].to_numpy()[0], color=MUTED, lw=1, alpha=0.6, zorder=2)
+            ax.annotate(t, (mids[-1], r[cols].to_numpy()[0][-1]), xytext=(3, 0), textcoords="offset points",
+                        fontsize=7.5, color=MUTED, va="center")
+    for k, (label, src) in enumerate(ours.items()):
+        r = windows[windows["source"] == src]
+        ax.plot(mids, r[cols].to_numpy()[0], color=SERIES[k % len(SERIES)], lw=1.8, marker="o", ms=3.5,
+                label=label, zorder=3)
+    ax.set_yscale("log")
+    from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
+    ax.yaxis.set_major_locator(FixedLocator([5, 10, 20, 40, 80]))
+    ax.yaxis.set_major_formatter(ScalarFormatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Steps after the warm-up (window centre; 62.5 ns per step)")
+    ax.set_ylabel("95th-pct window error [%]")
+    _style(ax, "Error along the forecast",
+           "w100 block of A, B, D, E: RMS error in each 100-step window / RMS(H) over the predicted "
+           "region, p95 over sequences, mean over materials; ours = seed means; gray = MC2 submissions.")
+    _legend(ax, below=True)
+    _save(fig, out)
+
+
 def plot_error_histogram(per_seq: pd.DataFrame, out: Path, column: str = "seq_nrmse",
                          title: str = "Sequence error distribution") -> None:
     """The official histogram (ratio of sequences per bin) with mean and 95th percentile."""
