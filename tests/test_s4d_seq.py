@@ -1,0 +1,88 @@
+"""The non-autoregressive whole-sequence S4D: causality, no leakage of unseen H, FFT
+convolution equal to the direct causal convolution, and the training/inference paths."""
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from src import data as D
+from src.models import build_model, count_parameters
+from src.models.s4d_seq import causal_fft_conv
+from src.normalize import NormParams
+
+NORM = NormParams(0.0, 0.1, 0.0, 16.0, 0.0, 16.0, 0.0, 0.1, 45.0, 19.0)
+
+
+def test_fft_conv_equals_direct_causal_conv():
+    torch.manual_seed(0)
+    u, k = torch.randn(3, 4, 200), torch.randn(4, 200)
+    direct = F.conv1d(F.pad(u, (199, 0)), k.flip(-1).unsqueeze(1), groups=4)
+    torch.testing.assert_close(causal_fft_conv(u, k), direct, rtol=1e-4, atol=1e-4)
+
+
+def test_causal_in_time():
+    """Changing B at step t must not change predictions before t."""
+    torch.manual_seed(0)
+    m = build_model("s4d_seq", {"d_model": 8, "n_layers": 2}).eval()
+    B, H, T = torch.randn(2, 300), torch.randn(2, 300), torch.randn(2, 1)
+    mask = (torch.arange(300) < 100).float().expand(2, 300)
+    y1 = m(B, H, mask, T)
+    B2 = B.clone()
+    B2[:, 200:] += 3.0
+    y2 = m(B2, H, mask, T)
+    torch.testing.assert_close(y1[:, :200], y2[:, :200])
+    assert not torch.allclose(y1[:, 200:], y2[:, 200:])
+
+
+def test_unseen_h_does_not_leak():
+    """The true H after the warm-up must not influence any prediction."""
+    torch.manual_seed(0)
+    m = build_model("s4d_seq", {"d_model": 4, "n_layers": 1, "d_state": 8}).eval()
+    B, H, T = torch.randn(2, 300), torch.randn(2, 300), torch.randn(2, 1)
+    mask = (torch.arange(300) < 100).float().expand(2, 300)
+    H2 = H.clone()
+    H2[:, 100:] = 1e3
+    torch.testing.assert_close(m(B, H, mask, T), m(B, H2, mask, T))
+
+
+def test_param_counts_match_step_models():
+    assert count_parameters(build_model("s4d_seq", {"d_model": 4, "n_layers": 1, "d_state": 8})) == 205
+    assert count_parameters(build_model("s4d_seq", {"d_model": 8, "n_layers": 2, "d_state": 16})) == 1017
+
+
+def test_predict_keeps_warmup_and_fills_region():
+    from src.experiments.seq_eval import predict
+    torch.manual_seed(0)
+    m = build_model("s4d_seq", {"d_model": 4, "n_layers": 1, "d_state": 8})
+    rng = np.random.default_rng(0)
+    B, H = rng.normal(size=(6, 1000)) * 0.1, rng.normal(size=(6, 1000)) * 10
+    w = np.repeat([1, 100, 900], 2)
+    Hp = np.where(np.arange(1000)[None] < w[:, None], H, np.nan)
+    ts = D.TestSet(B, Hp, np.full(6, 25.0), H)
+    out = predict(m, ts, NORM, "cpu")
+    assert np.all(np.isfinite(out))
+    for i in range(6):
+        np.testing.assert_array_equal(out[i, :w[i]], H[i, :w[i]])
+
+
+def test_train_smoke(tmp_path):
+    """train_one on a tiny fake packed material runs end to end and saves a loadable model."""
+    import h5py
+    from src.checkpoint import load_checkpoint
+    from src.experiments.seq_eval import SeqTrainConfig, train_one
+    rng = np.random.default_rng(0)
+    packed = tmp_path / "packed" / "train"
+    packed.mkdir(parents=True)
+    with h5py.File(packed / "A.h5", "w") as f:
+        f.attrs["material"] = "A"
+        t = np.arange(1500)
+        for i in (1, 2):
+            g = f.create_group(f"bucket_{i}")
+            B = 0.1 * np.sin(2 * np.pi * t[None] / rng.uniform(50, 300, (20, 1)))
+            g["B"], g["H"] = B.astype(np.float32), (15 * np.tanh(B / 0.05)).astype(np.float32)
+            g["T"] = np.full(20, 25.0, np.float32)
+    cfg = SeqTrainConfig(size="s", epochs=2, segments_per_epoch=64, batch_size=16, val_every=1,
+                         val_segments=12, device="cpu")
+    r = train_one(cfg, "A", tmp_path / "packed", tmp_path / "run")
+    assert r["best_epoch"] in (1, 2) and np.isfinite(r["best_val"])
+    model, norm, _ = load_checkpoint(tmp_path / "run" / "model.pt")
+    assert count_parameters(model) == 205
