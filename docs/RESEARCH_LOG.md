@@ -430,6 +430,32 @@ S4D-seq-1,017 **33.1 %** (energy 8.5 %), against 35.6 / 30.6 % for the 5.5 step 
 means). Validation was still falling at epoch 40, so the full run uses 200 epochs. On MPS one
 epoch of 8,192 segments takes about 0.9 s (205) and 2.7 s (1,017).
 
+**Material C test segments are a different distribution from random training segments**
+[measured]. A first launch (seed 1, S4D-seq-205, archived in `~/magnet-data/runs/seq_AtoE_v1/`)
+scored A 45.1, B 29.2, D 42.3, E 34.2, but C **83.0 %** with validation at 38.2 %. That gap pointed
+at the validation segments, not the model:
+
+| | \|H(1)\| / max\|H\| | \|B(1)\| / max\|B\| | ramp: max\|B\| last 300 / first 50 steps |
+|---|---|---|---|
+| C test (1,116 segments) | **0.000** (all \|H(1)\| ≤ 0.21 A/m) | 0.066 | **2.64** |
+| C training, random starts | 0.39 | 0.41 | 1.38 |
+| C training, starts at H zero crossings | 0.002 | 0.054 | 2.66 |
+| A / B / D / E test | 0.35–0.47 | 0.43–0.53 | 1.31–1.40 |
+
+Every C test segment starts at a zero crossing of H, and the excitation amplitude grows about
+2.6× over the segment. Random training starts have neither property. Segments that start at a
+zero crossing match both, including the ramp (median over a sample of 1,601 training sequences).
+The errors on C were mostly an offset that the model never corrected: median |bias| was 11–13 % of
+RMS(H) over every part of the segment, with correlation 0.98–0.99 to the true shape after step 10.
+That offset correlated 0.93 with B(1)/max|B|.
+
+Fix (`seq_eval.is_zero_start`, commit `167e729`): if a test set has a 1-step warm-up with
+H(1) = 0 (true only for C, and read from the test inputs, not the ground truth), training and
+validation segments start at zero crossings of H, and the known H(1) is set to 0 as in the test.
+Same model and seed: C **83.0 → 58.5 %** (validation 48.3 %; the zero-crossing validation set is
+harder than the random one and closer to test). The 5.5 step models also use random C windows,
+so they carry the same mismatch [inferred]. The full run trains A, B, D, E first, then C.
+
 ## 6. Decisions log
 
 | date | decision | reason |
@@ -450,6 +476,7 @@ epoch of 8,192 segments takes about 0.9 s (205) and 2.7 s (1,017).
 | 11-09 | Always keep the multi-step stage; drop keep-if-better-on-validation | 5.7: it never hurt steps 1–10, and the 200-segment validation set mis-chose 7 of 11 times |
 | 11-09 | Non-AR S4D first, with no H noise | 5.7: loop gain 0.93 and slow offset decay are the mechanism; noise costs step-1 accuracy |
 | 12-08 | Train the non-AR model on the official per-sequence metric (squared), with the test set's warm-ups, and select on 500 validation segments with the official aggregation | train as scored; 200 segments mis-chose in 5.7 |
+| 12-08 | Material C: train and validate on segments that start at zero crossings of H, with H(1) set to 0 | 5.8: every C test segment starts there; validation 38 % vs test 83 % with random segments |
 | 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper
@@ -471,7 +498,7 @@ epoch of 8,192 segments takes about 0.9 s (205) and 2.7 s (1,017).
 scripts/setup_env.sh && source ~/.venvs/magnet-ssm/bin/activate
 scripts/fetch_reference.sh
 python -m src.pack_data --src ~/magnet-data/"MagNetX Database" --out data/packed
-python -m pytest -q                                  # 71 tests
+python -m pytest -q                                  # 78 tests
 python -m src.evaluate --reference tutorial3         # reproduction gate
 python -m src.score_submission --team Hefei          # leaderboard scorer check
 # phase 2 (section 5.3):
