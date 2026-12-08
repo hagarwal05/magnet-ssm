@@ -4,7 +4,7 @@
 % (docs/RESEARCH_LOG.md 5.9-5.11). Do not edit numbers here without updating their source.
 \documentclass[journal]{IEEEtran}
 \usepackage{amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
-\graphicspath{{../results/}}
+\graphicspath{{figures/}}  % filled by scripts/paper_figures.sh from results/
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
 \title{Train as You Infer: A Thousand-Parameter State-Space Model\\
@@ -191,7 +191,7 @@ one.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{seq_AtoE/error_vs_params.pdf}
+\includegraphics[width=\columnwidth]{error_vs_params.pdf}
 \caption{Official A--E sequence error against parameters per material, our models (seed mean,
 bars min--max) and the 32 MC2 submissions, scored by the same scorer.}
 \label{fig:size}
@@ -210,7 +210,7 @@ fourteen re-scored submissions (Fig.~\ref{fig:fore}).
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{drift/forecast_windows.pdf}
+\includegraphics[width=\columnwidth]{forecast_windows.pdf}
 \caption{95th-percentile error per 100-step window after a 100-step prefix (A, B, D, E). Ours:
 seed means. Gray: MC2 submissions.}
 \label{fig:fore}
