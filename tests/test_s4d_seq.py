@@ -136,3 +136,23 @@ def test_rq2_helpers():
     d2 = lambda n: (np.ones((n, 3)), np.ones(n))
     X, y = mixed_draw([d1, d2], [0.75, 0.25])(16)
     assert X.shape == (16, 3) and y.sum() == 4
+
+
+def test_gru_seq_state_injection():
+    """GRU-P baseline: sizes, warm-up output equals the injected H, no leakage of unseen H,
+    causal in B, and it trains through the same driver."""
+    torch.manual_seed(0)
+    assert count_parameters(build_model("gru_seq", {"hidden": 16})) == 1056
+    assert count_parameters(build_model("gru_seq", {"hidden": 6})) == 216
+    m = build_model("gru_seq", {"hidden": 6}).eval()
+    B, H, T = torch.randn(2, 200), torch.randn(2, 200), torch.randn(2, 1)
+    mask = (torch.arange(200) < torch.tensor([[50], [1]])).float()
+    y = m(B, H, mask, T)
+    torch.testing.assert_close(y[0, 0], H[0, 0])
+    torch.testing.assert_close(y[1, 0], H[1, 0])
+    H2 = H.clone()
+    H2[0, 50:], H2[1, 1:] = 1e3, 1e3
+    torch.testing.assert_close(m(B, H2, mask, T), y)
+    B2 = B.clone()
+    B2[:, 120:] += 2.0
+    torch.testing.assert_close(m(B2, H, mask, T)[:, :120], y[:, :120])

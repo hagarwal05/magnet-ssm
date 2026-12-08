@@ -45,6 +45,13 @@ SIZES = {
     "s": {"d_model": 4, "n_layers": 1, "d_state": 8},     # 205 params
     "m": {"d_model": 8, "n_layers": 2, "d_state": 16},    # 1,017 params
 }
+GRU_SIZES = {"s": {"hidden": 6}, "m": {"hidden": 16}}  # 216 / 1,056 params (gru_seq baseline)
+
+
+def model_spec(arch: str, size: str, h_input: str = "masked") -> tuple[str, dict]:
+    if arch == "gru_seq":
+        return "gru_seq", GRU_SIZES[size]
+    return "s4d_seq", {**SIZES[size], "h_input": h_input}
 SEG = D.SEGMENT_LENGTH
 
 
@@ -62,6 +69,7 @@ class SeqTrainConfig:
     val_every: int = 5
     val_segments: int = 500
     h_input: str = "masked"
+    arch: str = "s4d_seq"
     device: str = "mps"
 
 
@@ -241,9 +249,9 @@ def fit(model, cfg: SeqTrainConfig, draw, vseg: D.TestSet | None, norm: NormPara
             "train_minutes": round((time.time() - t0) / 60, 1)}
 
 
-def save_run(run_dir: Path, model, norm: NormParams, history, meta: dict) -> None:
+def save_run(run_dir: Path, model, norm: NormParams, history, meta: dict, arch: str = "s4d_seq") -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
-    save_checkpoint(run_dir / "model.pt", model.cpu(), "s4d_seq", norm, meta=meta)
+    save_checkpoint(run_dir / "model.pt", model.cpu(), arch, norm, meta=meta)
     pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
     write_json(run_dir / "config.json", {**meta, "norm": norm.to_dict()})
 
@@ -272,12 +280,12 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
     vseg = subsample(vseg, cfg.val_segments, cfg.split_seed)
 
-    model = build_model("s4d_seq", {**SIZES[cfg.size], "h_input": cfg.h_input}).to(device)
+    model = build_model(*model_spec(cfg.arch, cfg.size, cfg.h_input)).to(device)
     r = fit(model, cfg, make_draw(sampler, warmups, zero_start, cfg.seed + 100), vseg, norm, device)
     meta = {"train_config": asdict(cfg), "material": letter, "best_epoch": r["best_epoch"],
             "best_val_official": r["best_val"], "warmups": warmups, "zero_start": zero_start,
             "n_train_seqs": len(sampler.rows), "n_val_segments": len(vseg)}
-    save_run(run_dir, model, norm, r["history"], meta)
+    save_run(run_dir, model, norm, r["history"], meta, arch=cfg.arch)
     return {"model": model, "norm": norm, "best_epoch": r["best_epoch"], "best_val": r["best_val"],
             "train_minutes": r["train_minutes"], "n_train_seqs": len(sampler.rows),
             "n_params": count_parameters(model), "test": test, "warmups": warmups}
@@ -299,14 +307,19 @@ def main(argv=None) -> int:
     ap.add_argument("--h-input", choices=("masked", "hold"), default=c.h_input,
                     help="H channel after the warm-up: 0 (masked) or the last known value (hold)")
     ap.add_argument("--tag", default="", help="suffix for the model name, e.g. _hold")
+    ap.add_argument("--arch", choices=("s4d_seq", "gru_seq"), default=c.arch)
     ap.add_argument("--device", default=c.device)
+    ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = default); "
+                    "2 is fastest for gru_seq on CPU next to other jobs")
     args = ap.parse_args(argv)
+    if args.threads:
+        torch.set_num_threads(args.threads)
 
     args.out.mkdir(parents=True, exist_ok=True)
     table = ResultsTable(args.out / "seq_eval.csv", ("model", "seed", "material"))
     for seed in args.seeds:
         for size in args.sizes:
-            tag = f"s4d_seq_{size}{args.tag}"
+            tag = f"{args.arch}_{size}{args.tag}"
             for L in args.materials:
                 if table.has(model=tag, seed=seed, material=L):
                     print(f"[skip] {tag} s{seed} {L}", flush=True)
@@ -315,7 +328,7 @@ def main(argv=None) -> int:
                                      segments_per_epoch=args.segments_per_epoch, batch_size=args.batch_size,
                                      lr=args.lr, weight_decay=args.weight_decay, val_every=args.val_every,
                                      val_segments=args.val_segments, h_input=args.h_input,
-                                     device=args.device)
+                                     arch=args.arch, device=args.device)
                 print(f"[run ] {tag} seed {seed} Material {L}  {time.strftime('%H:%M')}", flush=True)
                 run_dir = args.runs / f"seed{seed}" / tag / f"material_{L}"
                 r = train_one(cfg, L, args.packed, run_dir)
@@ -326,7 +339,7 @@ def main(argv=None) -> int:
                 keep.mkdir(parents=True, exist_ok=True)
                 for f in ("model.pt", "history.csv", "config.json"):
                     (keep / f).write_bytes((run_dir / f).read_bytes())
-                row = {"model": tag, "arch": "s4d_seq", "material": L, "seed": seed,
+                row = {"model": tag, "arch": args.arch, "material": L, "seed": seed,
                        "n_params": r["n_params"], "official_seq": official["seq_score"],
                        "official_energy": official["energy_score"], "nonfinite": official["nonfinite"],
                        "best_epoch": r["best_epoch"], "val_official": r["best_val"],
