@@ -545,6 +545,37 @@ Findings:
   So a perfect handover would gain about 1–2 points. The rest of the gap to SiegenPaderborn
   (20.4 %) and Hefei (9.2 %) is spread along the forecast; the next lever is not the boundary.
 
+### 5.10 RQ2: train on the 10 known materials, test on A–E, 2026-12-08 **[preliminary, 1 seed]**
+
+The challenge's own transfer setting. One whole-sequence S4D-1,017 trained on the ten known
+materials pooled (training splits, ≤ 300 sequences per frequency bucket, 20,037 sequences; 25 % of
+each batch C-style zero-crossing segments; shared normalization; 300 epochs; selection on 700
+source-validation segments, best epoch 240), then scored on the official A–E test. Per target:
+`zero_shot`; `scratch_10` and `finetune_10` on the same 10 target sequences (50 epochs, final
+weights, no selection); `finetune_all` on the whole target split (100 epochs, lr 1e-3, 5.8
+selection). In-domain reference = 5.8. `results/rq2_seq/README.md`, driver
+`src/experiments/rq2_seq.py` (commit `f6a9285`), launch `scripts/runs/rq2_seq.sh`.
+
+| condition | A | B | C | D | E | mean seq | mean energy |
+|---|---|---|---|---|---|---|---|
+| zero-shot | 92.4 | 37.9 | 66.4 | 64.6 | 53.0 | 62.9 | 28.6 |
+| scratch, 10 seqs | 58.7 | 39.0 | 56.4 | 47.3 | 45.2 | 49.3 | 13.4 |
+| fine-tune, 10 seqs | 41.8 | 19.1 | 30.0 | 38.7 | 38.3 | 33.6 | 8.5 |
+| fine-tune, all | 33.6 | 17.9 | 18.7 | 28.3 | 25.2 | 24.7 | 6.3 |
+| in-domain (5.8, seed 1) | 31.6 | 19.0 | 18.0 | 23.6 | 23.8 | 23.2 | 5.0 |
+
+Findings (seed 1; seeds 2 and 3 running):
+
+- **Zero-shot transfer is poor** (62.9 %, rank ~22 of 33): one pooled model without material
+  identity does not predict an unseen ferrite well. Best on B (37.9 %), worst on A (92.4 %).
+- **The pooled model is a strong few-shot prior** [measured]: from the same 10 sequences and
+  budget, fine-tuning beats scratch on 5 / 5 materials (−15.7 pts mean; −6.8 to −26.5). On B it
+  matches the in-domain model trained on 6,002 sequences (19.1 vs 19.0 %).
+- **With all target data, pretraining does not help** (24.7 vs 23.2 %, better only on B).
+  Material A, the data-poor one, does not benefit either (33.6 vs 31.6 %).
+- Caveats: one seed; the fine-tune recipe (lr, epochs) was set without tuning; the
+  10-sequence conditions keep final weights because 10 sequences leave nothing to validate on.
+
 ## 6. Decisions log
 
 | date | decision | reason |
