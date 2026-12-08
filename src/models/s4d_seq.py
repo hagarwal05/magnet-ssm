@@ -6,8 +6,13 @@ no feedback path: it reads a whole 1,000-step segment at once and predicts H at 
 
 Input channels per step t (all normalized):
   B_t, ΔB_t, Δ²B_t      the excitation and its first two differences (known everywhere)
-  H_t · m_t, m_t        the known H and a mask, m_t = 1 inside the warm-up, 0 after it
+  H_t^known, m_t        the known H and a mask, m_t = 1 inside the warm-up, 0 after it
   T                     temperature, broadcast over time
+
+``h_input`` sets H_t^known after the warm-up: ``"masked"`` (0, the first version) or
+``"hold"`` (the last known value, held). Both use only the warm-up and have the same
+parameter count; "hold" keeps the anchor value at the boundary in the input instead of
+leaving the SSM state to carry it (RESEARCH_LOG 5.8: step-1 error 41 % with "masked").
 
 The S4D stack is causal, so the prediction at step t uses only inputs up to t: B up to t
 (B is known for the whole segment, as in the task) and H only from the warm-up. Training
@@ -41,9 +46,23 @@ class SeqConfig:
     dt_min: float = 1e-3
     dt_max: float = 1e-1
     dropout: float = 0.0
+    h_input: str = "masked"  # "masked" or "hold"; default keeps old checkpoints loadable
+
+    def __post_init__(self):
+        if self.h_input not in ("masked", "hold"):
+            raise ValueError(f"h_input must be 'masked' or 'hold', got {self.h_input!r}")
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def hold_last_known(H_known: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """H_known inside the prefix mask, then its last value held to the end (0 if no warm-up).
+    ``mask`` must be a prefix mask (1 for the first w steps, 0 after)."""
+    L = H_known.shape[1]
+    w = mask.sum(1).long()
+    idx = torch.minimum(torch.arange(L, device=H_known.device)[None, :], (w - 1).clamp_min(0)[:, None])
+    return H_known.gather(1, idx) * (w > 0).to(H_known.dtype)[:, None]
 
 
 def causal_fft_conv(u: torch.Tensor, k: torch.Tensor) -> torch.Tensor:
@@ -87,15 +106,17 @@ class S4DSeq(nn.Module):
         self.head = (nn.Sequential(nn.Linear(h, cfg.head_hidden), nn.Tanh(), nn.Linear(cfg.head_hidden, 1))
                      if cfg.head_hidden > 0 else nn.Linear(h, 1))
 
-    @staticmethod
-    def features(B: torch.Tensor, H_known: torch.Tensor, mask: torch.Tensor, T: torch.Tensor,
+    def features(self, B: torch.Tensor, H_known: torch.Tensor, mask: torch.Tensor, T: torch.Tensor,
                  dscale: float = 10.0) -> torch.Tensor:
         """(N, L, 6) input channels. Differences are causal (use only t and t-1, t-2) and
         scaled by ``dscale`` because per-step changes of normalized B are small."""
         dB = torch.diff(B, dim=1, prepend=B[:, :1])
         d2B = torch.diff(dB, dim=1, prepend=dB[:, :1])
         Tt = T.reshape(-1, 1).expand_as(B)
-        return torch.stack((B, dscale * dB, dscale * dscale * d2B, H_known * mask, mask, Tt), dim=-1)
+        Hk = H_known * mask
+        if self.cfg.h_input == "hold":
+            Hk = hold_last_known(Hk, mask)
+        return torch.stack((B, dscale * dB, dscale * dscale * d2B, Hk, mask, Tt), dim=-1)
 
     def forward(self, B, H_known, mask, T):
         x = self.encoder(self.features(B.float(), H_known.float(), mask.float(), T.float()))

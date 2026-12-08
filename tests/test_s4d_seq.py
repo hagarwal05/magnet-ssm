@@ -44,6 +44,23 @@ def test_unseen_h_does_not_leak():
     torch.testing.assert_close(m(B, H, mask, T), m(B, H2, mask, T))
 
 
+def test_hold_input_uses_only_the_warmup():
+    from src.models.s4d_seq import hold_last_known
+    H = torch.arange(12.0).reshape(2, 6)
+    mask = torch.tensor([[1, 1, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0]], dtype=torch.float32)
+    torch.testing.assert_close(hold_last_known(H * mask, mask),
+                               torch.tensor([[0, 1, 2, 2, 2, 2], [6, 6, 6, 6, 6, 6]], dtype=torch.float32))
+    torch.testing.assert_close(hold_last_known(H, torch.zeros_like(mask)), torch.zeros_like(H))
+    torch.manual_seed(0)
+    m = build_model("s4d_seq", {"d_model": 4, "n_layers": 1, "d_state": 8, "h_input": "hold"}).eval()
+    B, H, T = torch.randn(2, 300), torch.randn(2, 300), torch.randn(2, 1)
+    mask = (torch.arange(300) < 100).float().expand(2, 300)
+    H2 = H.clone()
+    H2[:, 100:] = 1e3
+    torch.testing.assert_close(m(B, H, mask, T), m(B, H2, mask, T))
+    assert count_parameters(m) == 205
+
+
 def test_param_counts_match_step_models():
     assert count_parameters(build_model("s4d_seq", {"d_model": 4, "n_layers": 1, "d_state": 8})) == 205
     assert count_parameters(build_model("s4d_seq", {"d_model": 8, "n_layers": 2, "d_state": 16})) == 1017

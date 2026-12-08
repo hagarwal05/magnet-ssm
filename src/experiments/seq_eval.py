@@ -61,6 +61,7 @@ class SeqTrainConfig:
     grad_clip: float = 1.0
     val_every: int = 5
     val_segments: int = 500
+    h_input: str = "masked"
     device: str = "mps"
 
 
@@ -196,7 +197,7 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         keep = keep[np.argsort(vseg.warmups[keep], kind="stable")]
         vseg = D.TestSet(vseg.B[keep], vseg.H_padded[keep], vseg.T[keep], vseg.H_true[keep], name="val")
 
-    model = build_model("s4d_seq", SIZES[cfg.size]).to(device)
+    model = build_model("s4d_seq", {**SIZES[cfg.size], "h_input": cfg.h_input}).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.epochs, eta_min=cfg.lr * 0.02)
     rng = np.random.default_rng(cfg.seed + 100)
@@ -255,6 +256,9 @@ def main(argv=None) -> int:
         ap.add_argument(f"--{f.replace('_', '-')}", type=int, default=getattr(c, f))
     ap.add_argument("--lr", type=float, default=c.lr)
     ap.add_argument("--weight-decay", type=float, default=c.weight_decay)
+    ap.add_argument("--h-input", choices=("masked", "hold"), default=c.h_input,
+                    help="H channel after the warm-up: 0 (masked) or the last known value (hold)")
+    ap.add_argument("--tag", default="", help="suffix for the model name, e.g. _hold")
     ap.add_argument("--device", default=c.device)
     args = ap.parse_args(argv)
 
@@ -262,7 +266,7 @@ def main(argv=None) -> int:
     table = ResultsTable(args.out / "seq_eval.csv", ("model", "seed", "material"))
     for seed in args.seeds:
         for size in args.sizes:
-            tag = f"s4d_seq_{size}"
+            tag = f"s4d_seq_{size}{args.tag}"
             for L in args.materials:
                 if table.has(model=tag, seed=seed, material=L):
                     print(f"[skip] {tag} s{seed} {L}", flush=True)
@@ -270,7 +274,8 @@ def main(argv=None) -> int:
                 cfg = SeqTrainConfig(size=size, seed=seed, epochs=args.epochs,
                                      segments_per_epoch=args.segments_per_epoch, batch_size=args.batch_size,
                                      lr=args.lr, weight_decay=args.weight_decay, val_every=args.val_every,
-                                     val_segments=args.val_segments, device=args.device)
+                                     val_segments=args.val_segments, h_input=args.h_input,
+                                     device=args.device)
                 print(f"[run ] {tag} seed {seed} Material {L}  {time.strftime('%H:%M')}", flush=True)
                 run_dir = args.runs / f"seed{seed}" / tag / f"material_{L}"
                 r = train_one(cfg, L, args.packed, run_dir)
