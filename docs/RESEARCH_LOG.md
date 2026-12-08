@@ -148,6 +148,17 @@ depthwise convolution, so it runs on CPU, CUDA and Apple MPS. The head reads the
 features ++ [B_next, T] through a Tanh MLP. Tests verify the kernel against an explicit
 recurrence and check causality.
 
+**Whole-sequence S4D (`s4d_seq`, `src/models/s4d_seq.py`), added 2026-12-08.** Non-autoregressive:
+one forward pass over a whole 1,000-step segment, predicting H at every step. Six input channels
+per step: B, ΔB, Δ²B (known everywhere), H·m and m (m = 1 inside the warm-up, 0 after), and T.
+Same block as above (pre-LayerNorm → S4D conv + D skip → GELU → GLU), with the convolution done
+by FFT over the segment and timescale init Δ ∈ [1e-3, 1e-1] (about 20–2,000 steps). Causal, so
+step t uses B up to t and H only from the warm-up. There is no feedback of predicted H, so there
+is no exposure bias and no H noise. Sizes {d 4, 1 layer, state 8} = **205** params and
+{d 8, 2 layers, state 16} = **1,017** (16 more than the windowed S4D-1,001, from the wider
+encoder). Tests: FFT conv equals direct causal conv; changing B at t leaves earlier outputs
+unchanged; true H after the warm-up has no effect on any output (`tests/test_s4d_seq.py`).
+
 ### 4.3 Training
 
 - **Stage 1, next-step (teacher-forced):** MSE on the normalized next H. Adam, lr 1e-3
@@ -167,6 +178,13 @@ recurrence and check causality.
   warm-ups), evaluated every 5 epochs in stage 1 and every epoch in stage 2. The test set
   is never used for selection.
 - Seeds: `--seeds` varies model init and batch order on a fixed data split (split seed 1).
+- **Whole-sequence S4D (`src/experiments/seq_eval.py`):** each batch is 128 random 1,000-step
+  segments (uniform over training sequences, random start), each with a warm-up drawn from the
+  test set's own warm-up lengths (100 / 500 / 900; Material C: 1, with only H(1) given). Loss:
+  mean over segments of (RMS error / RMS measured)² on the predicted region only, i.e. the
+  official per-sequence metric squared. AdamW, lr 3e-3 with cosine decay to 2 %, 200 epochs of
+  8,192 segments, gradient clip 1.0. Selection: official metric (p95 per warm-up block,
+  averaged) on 500 validation segments, every 5 epochs. Same 90 / 10 split (split seed 1).
 
 ### 4.4 Compute
 
@@ -401,6 +419,17 @@ Findings:
 - Anchoring H (fewer fed-back values) and a loss that rewards correcting toward the B-driven value
   attack the same gain; they are fallbacks if staying autoregressive.
 
+### 5.8 Whole-sequence S4D, 3 seeds, 2026-12-08 **[in progress]**
+
+Change from 5.5: the model (`s4d_seq`, section 4.2) and its training (section 4.3). Nothing is
+rolled out and no H noise is added. Launch script `scripts/runs/seq3.sh`, code commit `5238461`,
+output `results/seq_AtoE/`.
+
+Pilot (Material D, seed 1, 40 epochs, not part of the result): official seq S4D-seq-205 51.8 %,
+S4D-seq-1,017 **33.1 %** (energy 8.5 %), against 35.6 / 30.6 % for the 5.5 step models (seed
+means). Validation was still falling at epoch 40, so the full run uses 200 epochs. On MPS one
+epoch of 8,192 segments takes about 0.9 s (205) and 2.7 s (1,017).
+
 ## 6. Decisions log
 
 | date | decision | reason |
@@ -420,6 +449,8 @@ Findings:
 | 11-06 | Next priority: train as we infer (non-AR or long closed-loop) | 5.6: early compounding plus long-horizon accumulation; cross-team pattern |
 | 11-09 | Always keep the multi-step stage; drop keep-if-better-on-validation | 5.7: it never hurt steps 1–10, and the 200-segment validation set mis-chose 7 of 11 times |
 | 11-09 | Non-AR S4D first, with no H noise | 5.7: loop gain 0.93 and slow offset decay are the mechanism; noise costs step-1 accuracy |
+| 12-08 | Train the non-AR model on the official per-sequence metric (squared), with the test set's warm-ups, and select on 500 validation segments with the official aggregation | train as scored; 200 segments mis-chose in 5.7 |
+| 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper
 
