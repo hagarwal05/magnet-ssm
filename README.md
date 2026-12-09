@@ -10,9 +10,10 @@ number is directly comparable to the 32-team leaderboard.
 - **RQ1, efficiency:** can an S4D model match competitive accuracy with few parameters
   (official error vs parameter count)?
 - **RQ2, generalization:** how well does it transfer to materials it never trained on?
-  **Seed 1 done, seeds 2–3 running** (train on the 10 known materials, test on A–E;
-  `results/rq2_seq/`): poor zero-shot (62.9 %), but a strong few-shot prior (10 target
-  sequences: 33.6 % fine-tuned vs 49.3 % from scratch).
+  **Done, 3 seeds** (train on the 10 known materials, test on A–E; `results/rq2_seq/`):
+  zero-shot is poor (63.2 %), but the pooled model is a strong few-shot prior. Fine-tuned on 10
+  target sequences it scores 32.1 %, against 50.8 % from scratch on the same 10 (better on
+  15 / 15 material–seed pairs).
 
 ## Current results (3 seeds, 2026-12-08)
 
@@ -82,9 +83,9 @@ Ranked and sourced in `docs/LITERATURE_REVIEW.md` §9.
    (`results/seq_hold/`, §5.9). The model uses only 0.33–0.49 of the last known H at step 1,
    but an oracle test shows a perfect first 25 steps would gain only 1–2 pts: the remaining
    error is spread along the forecast, not at the boundary.
-4. **RQ2:** train on the 10 known materials, test on A–E. **Seed 1 done** (`results/rq2_seq/`,
-   §5.10): zero-shot 62.9 %; fine-tune on 10 target sequences 33.6 % vs 49.3 % from scratch on
-   the same 10; fine-tune on all target data 24.7 % vs 23.2 % in-domain. Seeds 2–3 running.
+4. ~~**RQ2**~~ **done, 3 seeds** (`results/rq2_seq/`, §5.10): zero-shot 63.2 %; fine-tune on 10
+   target sequences 32.1 % vs 50.8 % from scratch on the same 10; fine-tune on all target data
+   24.3 % vs 23.5 % in-domain (no gain).
 5. **Size-matched GRU baseline:** the winner's GRU in our harness at ~205 and ~1,017
    parameters (§9 item 8).
 
