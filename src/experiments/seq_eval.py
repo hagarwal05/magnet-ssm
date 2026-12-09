@@ -146,6 +146,11 @@ def fit_norm(buckets) -> NormParams:
     return NormParams(mB, sB, mH, sH, mH, sH, mB, sB, mT, sT if sT > 1e-12 else 1.0)
 
 
+def max_abs_h(buckets, norm: NormParams) -> float:
+    """Largest |H| of the training sequences in normalized units."""
+    return float(max(np.nanmax(np.abs(norm.norm_H(b.H))) for b in buckets))
+
+
 def _t(x, device):
     return torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)).to(device)
 
@@ -280,7 +285,10 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
     vseg = subsample(vseg, cfg.val_segments, cfg.split_seed)
 
-    model = build_model(*model_spec(cfg.arch, cfg.size, cfg.h_input)).to(device)
+    name, mcfg = model_spec(cfg.arch, cfg.size, cfg.h_input)
+    if cfg.arch == "gru_seq":  # max-abs H scale, so the bounded GRU state can reach every value
+        mcfg = {**mcfg, "h_scale": max_abs_h(tr_b, norm)}
+    model = build_model(name, mcfg).to(device)
     r = fit(model, cfg, make_draw(sampler, warmups, zero_start, cfg.seed + 100), vseg, norm, device)
     meta = {"train_config": asdict(cfg), "material": letter, "best_epoch": r["best_epoch"],
             "best_val_official": r["best_val"], "warmups": warmups, "zero_start": zero_start,
