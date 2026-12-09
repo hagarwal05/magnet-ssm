@@ -545,36 +545,42 @@ Findings:
   So a perfect handover would gain about 1–2 points. The rest of the gap to SiegenPaderborn
   (20.4 %) and Hefei (9.2 %) is spread along the forecast; the next lever is not the boundary.
 
-### 5.10 RQ2: train on the 10 known materials, test on A–E, 2026-12-08 **[preliminary, 1 seed]**
+### 5.10 RQ2: train on the 10 known materials, test on A–E, 2026-12-08 **[result, 3 seeds]**
 
 The challenge's own transfer setting. One whole-sequence S4D-1,017 trained on the ten known
 materials pooled (training splits, ≤ 300 sequences per frequency bucket, 20,037 sequences; 25 % of
 each batch C-style zero-crossing segments; shared normalization; 300 epochs; selection on 700
-source-validation segments, best epoch 240), then scored on the official A–E test. Per target:
-`zero_shot`; `scratch_10` and `finetune_10` on the same 10 target sequences (50 epochs, final
-weights, no selection); `finetune_all` on the whole target split (100 epochs, lr 1e-3, 5.8
-selection). In-domain reference = 5.8. `results/rq2_seq/README.md`, driver
-`src/experiments/rq2_seq.py` (commit `f6a9285`), launch `scripts/runs/rq2_seq.sh`.
+source-validation segments; best epochs 240 / 250 / 270, validation 53.6 / 54.8 / 53.2 %), then
+scored on the official A–E test. Per target: `zero_shot`; `scratch_10` and `finetune_10` on the
+same 10 target sequences, drawn per seed (50 epochs, final weights, no selection);
+`finetune_all` on the whole target split (100 epochs, lr 1e-3, 5.8 selection). In-domain
+reference = 5.8. `results/rq2_seq/README.md`, driver `src/experiments/rq2_seq.py` (commit
+`f6a9285`), launch `scripts/runs/rq2_seq.sh`, 16:06 → 19:29.
 
-| condition | A | B | C | D | E | mean seq | mean energy |
+| condition | A | B | C | D | E | mean seq ± sd | mean energy |
 |---|---|---|---|---|---|---|---|
-| zero-shot | 92.4 | 37.9 | 66.4 | 64.6 | 53.0 | 62.9 | 28.6 |
-| scratch, 10 seqs | 58.7 | 39.0 | 56.4 | 47.3 | 45.2 | 49.3 | 13.4 |
-| fine-tune, 10 seqs | 41.8 | 19.1 | 30.0 | 38.7 | 38.3 | 33.6 | 8.5 |
-| fine-tune, all | 33.6 | 17.9 | 18.7 | 28.3 | 25.2 | 24.7 | 6.3 |
-| in-domain (5.8, seed 1) | 31.6 | 19.0 | 18.0 | 23.6 | 23.8 | 23.2 | 5.0 |
+| zero-shot | 102.8 | 35.8 | 66.2 | 61.8 | 49.5 | 63.2 ± 5.3 | 24.1 |
+| scratch, 10 seqs | 64.0 | 33.6 | 57.8 | 50.7 | 48.1 | 50.8 ± 3.9 | 16.4 |
+| fine-tune, 10 seqs | 42.4 | 19.6 | 31.8 | 34.1 | 32.5 | 32.1 ± 1.4 | 10.0 |
+| fine-tune, all | 32.7 | 17.9 | 18.6 | 27.7 | 24.4 | 24.3 ± 0.6 | 6.8 |
+| in-domain (5.8) | 32.0 | 19.2 | 17.6 | 25.4 | 23.2 | 23.5 ± 0.3 | 5.1 |
 
-Findings (seed 1; seeds 2 and 3 running):
+Paired over 15 material–seed pairs (exact sign-flip): fine-tune-10 − scratch-10 **−18.8 pts,
+15 / 15, p = 6e-5**; fine-tune-all − in-domain +0.8 pts, 4 / 15, p = 0.14; fine-tune-10 − in-domain
++8.6, 1 / 15; zero-shot − scratch-10 +12.4, 2 / 15.
 
-- **Zero-shot transfer is poor** (62.9 %, rank ~22 of 33): one pooled model without material
-  identity does not predict an unseen ferrite well. Best on B (37.9 %), worst on A (92.4 %).
+Findings:
+
+- **Zero-shot transfer is poor** (63.2 ± 5.3 %, rank ~22 of 33) and worse than 10 target
+  sequences from scratch. A is worst and seed-unstable (92.4 / 128.7 / 87.4 %), B best (35.8 %).
+  A shares the 3C family with two known materials, so family alone does not predict transfer.
 - **The pooled model is a strong few-shot prior** [measured]: from the same 10 sequences and
-  budget, fine-tuning beats scratch on 5 / 5 materials (−15.7 pts mean; −6.8 to −26.5). On B it
-  matches the in-domain model trained on 6,002 sequences (19.1 vs 19.0 %).
-- **With all target data, pretraining does not help** (24.7 vs 23.2 %, better only on B).
-  Material A, the data-poor one, does not benefit either (33.6 vs 31.6 %).
-- Caveats: one seed; the fine-tune recipe (lr, epochs) was set without tuning; the
-  10-sequence conditions keep final weights because 10 sequences leave nothing to validate on.
+  budget, fine-tuning beats scratch on 15 / 15 pairs (−14.0 to −25.9 per material) and closes
+  59–98 % of the scratch-to-in-domain gap. On B, 10 sequences come within 0.4 pts of 6,002.
+- **With all target data, pretraining does not help** (+0.8 pts, n.s.; better on every seed
+  only for B). The data-poor Material A does not benefit (+0.7).
+- Caveats: k = 10 only; the fine-tune recipe was not tuned; the 10-sequence conditions keep
+  final weights because 10 sequences leave nothing to validate on; no material identity input.
 
 ### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[running]**
 
@@ -619,6 +625,7 @@ H in and out.
 | 12-08 | Train the non-AR model on the official per-sequence metric (squared), with the test set's warm-ups, and select on 500 validation segments with the official aggregation | train as scored; 200 segments mis-chose in 5.7 |
 | 12-08 | Material C: train and validate on segments that start at zero crossings of H, with H(1) set to 0 | 5.8: every C test segment starts there; validation 38 % vs test 83 % with random segments |
 | 12-08 | Keep `h_input = masked`; drop the held-H input | 5.9: worse on 8 / 8 pairs, at the boundary and at the end |
+| 12-08 | RQ2 as pooled-then-fine-tune on the challenge's own split (10 known → A–E), k = 10 and all | the five test materials are the unseen materials; k = 10 is a few-shot case with a matched scratch baseline |
 | 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper

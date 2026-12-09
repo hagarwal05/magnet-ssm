@@ -1,7 +1,7 @@
 % Workshop-style draft (IEEE TPEL / IEEEtran), first full draft 2026-12-08.
 % Every number is copied from a committed results/ file; the source is given in a comment next
 % to each table or claim. Sections marked [PENDING] wait for runs that are still in progress
-% (docs/RESEARCH_LOG.md 5.9-5.11). Do not edit numbers here without updating their source.
+% (docs/RESEARCH_LOG.md 5.11). Do not edit numbers here without updating their source.
 \documentclass[journal]{IEEEtran}
 \usepackage{amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
 \graphicspath{{figures/}}  % filled by scripts/paper_figures.sh from results/
@@ -29,9 +29,9 @@ energy error 5.1\,\%, rank 8 of 37, and an error that no longer grows along the 
 the feedback removed, model size matters again: 205 parameters give 38.4\,\%. We also find that
 the ``no past $H$'' material's test segments all start at a zero crossing of $H$, and training
 on segments that do the same is necessary for that material. For unseen materials, a model
-pooled over the ten known ferrites transfers poorly zero-shot (62.9\,\%) but is a strong prior:
-fine-tuned on only 10 target sequences it beats training from scratch on the same data by 15.7
-points \pending{one seed}.
+pooled over the ten known ferrites transfers poorly zero-shot (63.2\,\%) but is a strong prior:
+fine-tuned on only 10 target sequences it beats training from scratch on the same data by 18.8
+points on every material and seed.
 \end{abstract}
 
 \section{Introduction}
@@ -248,8 +248,7 @@ along the forecast.
 % Source: results/seq_hold/README.md, docs/RESEARCH_LOG.md 5.9 (oracle test).
 
 \section{RQ2: Unseen Materials}
-% Source: results/rq2_seq/README.md, docs/RESEARCH_LOG.md 5.10. ONE SEED: update with seeds 2-3.
-\pending{single seed; seeds 2 and 3 running. Replace with 3-seed means and s.d.}
+% Source: results/rq2_seq/README.md, docs/RESEARCH_LOG.md 5.10.
 MC2 is itself a transfer task: the five test materials are new. We train one whole-sequence
 S4D-1,017 on the ten known materials pooled (20,037 sequences, at most 300 per frequency
 bucket, a quarter of each batch drawn as Material~C-style segments) and score it on the official
@@ -257,32 +256,37 @@ A--E test under four conditions (Table~\ref{tab:rq2}): unchanged (zero-shot); fi
 target training sequences spread over the frequency buckets; fine-tuned on the full target
 split; and, as the reference for the 10-sequence case, the same model trained from scratch on the
 same 10 sequences with the same budget. With 10 sequences there is nothing to validate on, so
-both 10-sequence conditions keep their final weights.
+both 10-sequence conditions keep their final weights. Each seed draws its own 10 sequences.
 
 \begin{table}[t]
 \centering
-\caption{Transfer from the ten known materials to A--E: official sequence error (\%), one seed.}
+\caption{Transfer from the ten known materials to A--E: official sequence error (\%), mean over
+three seeds; last column mean $\pm$ s.d.\ over seeds of the A--E mean.}
 \label{tab:rq2}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 Condition & A & B & C & D & E & Mean \\
 \midrule
-Zero-shot & 92.4 & 37.9 & 66.4 & 64.6 & 53.0 & 62.9 \\
-Scratch, 10 seq. & 58.7 & 39.0 & 56.4 & 47.3 & 45.2 & 49.3 \\
-Fine-tune, 10 seq. & 41.8 & 19.1 & 30.0 & 38.7 & 38.3 & 33.6 \\
-Fine-tune, all & 33.6 & 17.9 & 18.7 & 28.3 & 25.2 & 24.7 \\
-In-domain (Table~\ref{tab:mat}) & 31.6 & 19.0 & 18.0 & 23.6 & 23.8 & 23.2 \\
+Zero-shot & 102.8 & 35.8 & 66.2 & 61.8 & 49.5 & 63.2 $\pm$ 5.3 \\
+Scratch, 10 seq. & 64.0 & 33.6 & 57.8 & 50.7 & 48.1 & 50.8 $\pm$ 3.9 \\
+Fine-tune, 10 seq. & 42.4 & 19.6 & 31.8 & 34.1 & 32.5 & 32.1 $\pm$ 1.4 \\
+Fine-tune, all & 32.7 & 17.9 & 18.6 & 27.7 & 24.4 & 24.3 $\pm$ 0.6 \\
+In-domain (Table~\ref{tab:mat}) & 32.0 & 19.2 & 17.6 & 25.4 & 23.2 & 23.5 $\pm$ 0.3 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Zero-shot transfer is poor (62.9\,\%). One pooled model without a material identity has to
-average over ten different $B$--$H$ laws, as also found for pooled steady-state loss models. But
-the pooled model is a strong prior: from the same 10 sequences and budget, fine-tuning beats
-training from scratch on every material, by 15.7 points on average, and on B it matches the
-in-domain model trained on 6,002 sequences (19.1 vs.\ 19.0\,\%). When the full target split is
-available, pretraining no longer helps (24.7 vs.\ 23.2\,\%), including on the data-poor
-Material~A (33.6 vs.\ 31.6\,\%).
+Zero-shot transfer is poor (63.2\,\%), worse than training from scratch on only 10 target
+sequences, and unstable on Material~A across seeds (87--129\,\%). One pooled model without a
+material identity has to average over ten different $B$--$H$ laws, and sharing a material family
+is not enough: A (3C92) belongs to the same ferrite family as two of the known materials. The
+pooled model is nevertheless a strong prior. From the same 10 sequences and budget, fine-tuning
+beats training from scratch on all 15 material--seed pairs, by 18.8 points on average (exact
+paired sign-flip $p=6\cdot10^{-5}$), closing 59--98\,\% of the gap to the in-domain model; on B,
+10 sequences come within 0.4 points of the in-domain model trained on 6,002. When the full target
+split is available, pretraining does not help (24.3 vs.\ 23.5\,\%, better on 4 of 15 pairs,
+$p=0.14$), including on the data-poor Material~A.
 
 \section{Limitations}
 % Source: docs/RESEARCH_LOG.md section 7.
