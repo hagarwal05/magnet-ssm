@@ -14,6 +14,12 @@ Input channels per step t (all normalized):
 parameter count; "hold" keeps the anchor value at the boundary in the input instead of
 leaving the SSM state to carry it (RESEARCH_LOG 5.8: step-1 error 41 % with "masked").
 
+``anchor`` (RESEARCH_LOG 5.12) adds the last known H to the *output*, decaying as
+exp(-k / tau) over the k steps after the warm-up, with one learned tau. It copies the GRU-P
+baseline's mechanism (its output unit starts at the last known H): at the boundary the
+prediction starts from the known value instead of having to reconstruct it. One extra
+parameter. For Material C (H(1) = 0) the anchor is zero.
+
 The S4D stack is causal, so the prediction at step t uses only inputs up to t: B up to t
 (B is known for the whole segment, as in the task) and H only from the warm-up. Training
 masks out the warm-up and computes the loss on the predicted region only, exactly the
@@ -47,6 +53,8 @@ class SeqConfig:
     dt_max: float = 1e-1
     dropout: float = 0.0
     h_input: str = "masked"  # "masked" or "hold"; default keeps old checkpoints loadable
+    anchor: bool = False     # add H_last * exp(-k / tau) to the output after the warm-up
+    anchor_tau: float = 50.0  # initial tau in steps (learned)
 
     def __post_init__(self):
         if self.h_input not in ("masked", "hold"):
@@ -105,6 +113,8 @@ class S4DSeq(nn.Module):
         self.final_norm = nn.LayerNorm(h)
         self.head = (nn.Sequential(nn.Linear(h, cfg.head_hidden), nn.Tanh(), nn.Linear(cfg.head_hidden, 1))
                      if cfg.head_hidden > 0 else nn.Linear(h, 1))
+        if cfg.anchor:
+            self.log_tau = nn.Parameter(torch.tensor(float(cfg.anchor_tau)).log())
 
     def features(self, B: torch.Tensor, H_known: torch.Tensor, mask: torch.Tensor, T: torch.Tensor,
                  dscale: float = 10.0) -> torch.Tensor:
@@ -119,7 +129,18 @@ class S4DSeq(nn.Module):
         return torch.stack((B, dscale * dB, dscale * dscale * d2B, Hk, mask, Tt), dim=-1)
 
     def forward(self, B, H_known, mask, T):
-        x = self.encoder(self.features(B.float(), H_known.float(), mask.float(), T.float()))
+        B, H_known, mask, T = B.float(), H_known.float(), mask.float(), T.float()
+        x = self.encoder(self.features(B, H_known, mask, T))
         for blk in self.blocks:
             x = blk(x)
-        return self.head(self.final_norm(x)).squeeze(-1)  # (N, L)
+        y = self.head(self.final_norm(x)).squeeze(-1)  # (N, L)
+        if self.cfg.anchor:
+            y = y + self.anchor_term(H_known, mask)
+        return y
+
+    def anchor_term(self, H_known, mask):
+        """H_last * exp(-k / tau) for the k = 1, 2, ... steps after the warm-up; 0 inside it."""
+        last = hold_last_known(H_known * mask, mask)
+        w = mask.sum(1, keepdim=True)
+        k = (torch.arange(mask.shape[1], device=mask.device)[None, :] - w + 1).clamp_min(0)
+        return last * torch.exp(-k / self.log_tau.exp()) * (1.0 - mask)

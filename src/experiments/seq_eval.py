@@ -49,10 +49,10 @@ SIZES = {
 GRU_SIZES = {"s": {"hidden": 6}, "m": {"hidden": 16}, "l": {"hidden": 32}}  # 216 / 1,056 / 3,648 params
 
 
-def model_spec(arch: str, size: str, h_input: str = "masked") -> tuple[str, dict]:
+def model_spec(arch: str, size: str, h_input: str = "masked", anchor: bool = False) -> tuple[str, dict]:
     if arch == "gru_seq":
         return "gru_seq", GRU_SIZES[size]
-    return "s4d_seq", {**SIZES[size], "h_input": h_input}
+    return "s4d_seq", {**SIZES[size], "h_input": h_input, **({"anchor": True} if anchor else {})}
 SEG = D.SEGMENT_LENGTH
 
 
@@ -71,6 +71,7 @@ class SeqTrainConfig:
     val_segments: int = 500
     h_input: str = "masked"
     arch: str = "s4d_seq"
+    anchor: bool = False
     device: str = "mps"
 
 
@@ -286,7 +287,7 @@ def train_one(cfg: SeqTrainConfig, letter: str, packed: Path, run_dir: Path) -> 
         vseg = D.make_test_segments(va_b, warmups=warmups, seed=cfg.split_seed + 3, name="val")
     vseg = subsample(vseg, cfg.val_segments, cfg.split_seed)
 
-    name, mcfg = model_spec(cfg.arch, cfg.size, cfg.h_input)
+    name, mcfg = model_spec(cfg.arch, cfg.size, cfg.h_input, cfg.anchor)
     if cfg.arch == "gru_seq":  # max-abs H scale, so the bounded GRU state can reach every value
         mcfg = {**mcfg, "h_scale": max_abs_h(tr_b, norm)}
     model = build_model(name, mcfg).to(device)
@@ -317,6 +318,7 @@ def main(argv=None) -> int:
                     help="H channel after the warm-up: 0 (masked) or the last known value (hold)")
     ap.add_argument("--tag", default="", help="suffix for the model name, e.g. _hold")
     ap.add_argument("--arch", choices=("s4d_seq", "gru_seq"), default=c.arch)
+    ap.add_argument("--anchor", action="store_true", help="s4d_seq: add the decaying last known H to the output")
     ap.add_argument("--device", default=c.device)
     ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = default); "
                     "2 is fastest for gru_seq on CPU next to other jobs")
@@ -337,7 +339,7 @@ def main(argv=None) -> int:
                                      segments_per_epoch=args.segments_per_epoch, batch_size=args.batch_size,
                                      lr=args.lr, weight_decay=args.weight_decay, val_every=args.val_every,
                                      val_segments=args.val_segments, h_input=args.h_input,
-                                     arch=args.arch, device=args.device)
+                                     arch=args.arch, anchor=args.anchor, device=args.device)
                 print(f"[run ] {tag} seed {seed} Material {L}  {time.strftime('%H:%M')}", flush=True)
                 run_dir = args.runs / f"seed{seed}" / tag / f"material_{L}"
                 r = train_one(cfg, L, args.packed, run_dir)

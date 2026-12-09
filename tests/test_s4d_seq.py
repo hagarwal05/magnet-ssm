@@ -170,3 +170,22 @@ def test_gru_seq_h_scale():
     y = m(B, H, mask, T)
     torch.testing.assert_close(y, 8.0 * m1(B, H / 8.0, mask, T))
     torch.testing.assert_close(y[:, 0], H[:, 0])  # step 0 is the injected value
+
+
+def test_s4d_seq_anchor():
+    """anchor adds H_last * exp(-k / tau) after the warm-up: with the head zeroed the output is
+    exactly that; one extra parameter; still no leakage of unseen H."""
+    torch.manual_seed(0)
+    m = build_model("s4d_seq", {"d_model": 8, "n_layers": 2, "d_state": 16, "anchor": True}).eval()
+    assert count_parameters(m) == 1018
+    with torch.no_grad():
+        m.head[-1].weight.zero_(); m.head[-1].bias.zero_()
+    B, H, T = torch.randn(2, 300), torch.randn(2, 300), torch.randn(2, 1)
+    mask = (torch.arange(300) < torch.tensor([[100], [1]])).float()
+    y = m(B, H, mask, T)
+    k = torch.arange(1, 201, dtype=torch.float32)
+    torch.testing.assert_close(y[0, 100:], H[0, 99] * torch.exp(-k / 50.0))
+    torch.testing.assert_close(y[0, :100], torch.zeros(100))
+    H2 = H.clone()
+    H2[0, 100:], H2[1, 1:] = 1e3, 1e3
+    torch.testing.assert_close(m(B, H2, mask, T), y)
