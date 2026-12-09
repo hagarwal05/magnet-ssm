@@ -1,0 +1,3 @@
+model,arch,material,seed,n_params,official_seq,official_energy,nonfinite,best_epoch,val_official,n_train_seqs,epochs,train_minutes,warmups
+gru_seq_m,gru_seq,A,1,1056,35.70698524401032,4.743526216053865,0,75,35.99989532450343,98,200,49.2,100/500/900
+gru_seq_m,gru_seq,B,1,1056,45.19469460744653,8.0005512383562,0,85,40.487483332927155,6002,200,32.4,100/500/900
