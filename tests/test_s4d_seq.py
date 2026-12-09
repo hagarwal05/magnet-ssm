@@ -156,3 +156,17 @@ def test_gru_seq_state_injection():
     B2 = B.clone()
     B2[:, 120:] += 2.0
     torch.testing.assert_close(m(B2, H, mask, T)[:, :120], y[:, :120])
+
+
+def test_gru_seq_h_scale():
+    """h_scale only rescales H in and out: model(H) == h_scale * model_unscaled(H / h_scale)."""
+    torch.manual_seed(0)
+    m = build_model("gru_seq", {"hidden": 6, "h_scale": 8.0}).eval()
+    assert count_parameters(m) == 216
+    m1 = build_model("gru_seq", {"hidden": 6}).eval()
+    m1.load_state_dict(m.state_dict())
+    B, T, H = torch.randn(2, 60), torch.zeros(2, 1), 6 * torch.randn(2, 60)
+    mask = (torch.arange(60) < torch.tensor([[20], [1]])).float()
+    y = m(B, H, mask, T)
+    torch.testing.assert_close(y, 8.0 * m1(B, H / 8.0, mask, T))
+    torch.testing.assert_close(y[:, 0], H[:, 0])  # step 0 is the injected value

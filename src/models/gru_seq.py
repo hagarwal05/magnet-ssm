@@ -11,6 +11,11 @@ sequence model. Following GRU-P:
   true H at every known step, the other units evolve freely; after the warm-up the state
   runs closed-loop with no injection.
 
+A GRU state is bounded by 1, so H is carried in unit 0 as H / ``h_scale``. SiegenPaderborn
+max-abs normalize H for the same reason; ``seq_eval`` sets ``h_scale`` to the training split's
+max |H| in normalized units. With ``h_scale`` 1 (the first version, RESEARCH_LOG 5.11) the
+prediction saturated at |H| = 1 sd, while 9-21 % of measured H lies beyond it.
+
 The loop runs one GRUCell step at a time, so it is slower than the FFT S4D, and it is
 autoregressive in its state (not in fed-back H). Gradients do not flow through the injected
 values. ``hidden`` 16 gives 1,056 parameters and 6 gives 216, the nearest to the S4D's 1,017
@@ -29,6 +34,7 @@ N_IN = 4  # B, dB, d2B, T
 @dataclass
 class GRUSeqConfig:
     hidden: int = 16
+    h_scale: float = 1.0  # H is carried in unit 0 as H / h_scale; a constant, not trained
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -55,7 +61,7 @@ class GRUSeq(nn.Module):
         B, H_known, mask, T = B.float(), H_known.float(), mask.float(), T.float()
         x = self.features(B, T)
         N, L = B.shape
-        H_known = (H_known * mask).detach()
+        H_known = (H_known * mask).detach() / self.cfg.h_scale
         g = torch.zeros(N, self.cfg.hidden, device=B.device, dtype=B.dtype)
         g = torch.cat((H_known[:, :1] * mask[:, :1], g[:, 1:]), dim=1)
         out = [g[:, 0]]
@@ -64,4 +70,4 @@ class GRUSeq(nn.Module):
             out.append(g[:, 0])
             m = mask[:, k:k + 1]
             g = torch.cat((m * H_known[:, k:k + 1] + (1 - m) * g[:, :1], g[:, 1:]), dim=1)
-        return torch.stack(out, dim=1)
+        return torch.stack(out, dim=1) * self.cfg.h_scale
