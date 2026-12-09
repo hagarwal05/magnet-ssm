@@ -46,7 +46,7 @@ SIZES = {
     "m": {"d_model": 8, "n_layers": 2, "d_state": 16},    # 1,017 params
     "l": {"d_model": 16, "n_layers": 3, "d_state": 16},   # 3,649 params (RQ1 size curve)
 }
-GRU_SIZES = {"s": {"hidden": 6}, "m": {"hidden": 16}}  # 216 / 1,056 params (gru_seq baseline)
+GRU_SIZES = {"s": {"hidden": 6}, "m": {"hidden": 16}, "l": {"hidden": 32}}  # 216 / 1,056 / 3,648 params
 
 
 def model_spec(arch: str, size: str, h_input: str = "masked") -> tuple[str, dict]:
