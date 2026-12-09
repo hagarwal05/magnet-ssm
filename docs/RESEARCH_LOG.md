@@ -576,6 +576,27 @@ Findings (seed 1; seeds 2 and 3 running):
 - Caveats: one seed; the fine-tune recipe (lr, epochs) was set without tuning; the
   10-sequence conditions keep final weights because 10 sequences leave nothing to validate on.
 
+### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[running]**
+
+`src/models/gru_seq.py`: SiegenPaderborn-style GRU-P (LITERATURE_REVIEW §9 item 8). H is hidden
+unit 0, the warm-up is injected into that unit at every known step, inputs are B, ΔB, Δ²B and T,
+no H input, no head. Hidden 16 = 1,056 params (S4D-seq 1,017). Same driver, segments, loss,
+budget, selection and split as 5.8 (`seq_eval --arch gru_seq`); CPU, 2 threads (the step loop
+is 3× faster there than on MPS). Seed 1. Launch `scripts/runs/gru_seq.sh`.
+
+**v1 (H in sd units in unit 0), stopped after A and B** (`results/gru_seq_zscore/`): A 35.71 %
+(S4D-seq seed 1: 31.59), B **45.19 %** (18.95); 49 and 32 min per material. The GRU state is
+bounded by 1, so the prediction could not exceed 1 sd of H. On the late forecast (≥ 200 steps
+after the warm-up) 0.6 % (A) and 3.2 % (B) of GRU predictions exceed 1 sd, against 9.2 % / 21.3 %
+of the measured H and 8.1 % / 21.0 % of the S4D's predictions. On B sequences whose peak exceeds
+2 sd, the GRU's median error is 6.4× the S4D's (4,094 vs 641 %, per-sequence RMS error / RMS
+over the whole sequence, not the official p95). SiegenPaderborn max-abs normalize H for exactly
+this reason. That v1 comparison is therefore not a fair baseline and is not reported as one.
+
+**v2 (running from 19:11):** H is carried as H / max|H_train| (normalized units; A 11.2, B 13.1,
+C 13.9, D 6.1, E 31.3). `h_scale` is a constant, not a parameter. A test checks it only rescales
+H in and out.
+
 ## 6. Decisions log
 
 | date | decision | reason |
