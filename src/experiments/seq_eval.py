@@ -44,6 +44,7 @@ from .common import ResultsTable
 SIZES = {
     "s": {"d_model": 4, "n_layers": 1, "d_state": 8},     # 205 params
     "m": {"d_model": 8, "n_layers": 2, "d_state": 16},    # 1,017 params
+    "l": {"d_model": 16, "n_layers": 3, "d_state": 16},   # 3,649 params (RQ1 size curve)
 }
 GRU_SIZES = {"s": {"hidden": 6}, "m": {"hidden": 16}}  # 216 / 1,056 params (gru_seq baseline)
 
