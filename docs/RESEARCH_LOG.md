@@ -582,7 +582,7 @@ Findings:
 - Caveats: k = 10 only; the fine-tune recipe was not tuned; the 10-sequence conditions keep
   final weights because 10 sequences leave nothing to validate on; no material identity input.
 
-### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[running]**
+### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[preliminary, 1 seed]**
 
 `src/models/gru_seq.py`: SiegenPaderborn-style GRU-P (LITERATURE_REVIEW §9 item 8). H is hidden
 unit 0, the warm-up is injected into that unit at every known step, inputs are B, ΔB, Δ²B and T,
@@ -599,9 +599,29 @@ of the measured H and 8.1 % / 21.0 % of the S4D's predictions. On B sequences wh
 over the whole sequence, not the official p95). SiegenPaderborn max-abs normalize H for exactly
 this reason. That v1 comparison is therefore not a fair baseline and is not reported as one.
 
-**v2 (running from 19:11):** H is carried as H / max|H_train| (normalized units; A 11.2, B 13.1,
-C 13.9, D 6.1, E 31.3). `h_scale` is a constant, not a parameter. A test checks it only rescales
-H in and out.
+**v2:** H is carried as H / max|H_train| (normalized units; A 11.2, B 13.1, C 13.9, D 6.1,
+E 31.3). `h_scale` is a constant, not a parameter. A test checks it only rescales H in and out.
+Commit `669da3b`. Seed 1 ran 19:11 → 22:02 (`results/gru_seq/README.md`).
+
+| model | params | A | B | C | D | E | mean | energy |
+|---|---|---|---|---|---|---|---|---|
+| GRU-P v2, seed 1 | 1,056 | 26.57 | 17.51 | 17.12 | 15.36 | 17.92 | **18.90** | 3.69 |
+| S4D-seq, seed 1 (5.8) | 1,017 | 31.59 | 18.95 | 18.01 | 23.59 | 23.80 | 23.19 | 4.98 |
+
+Minutes per material: 29.8 / 31.9 / 33.3 / 36.7 / 38.6 (CPU, 2 threads, machine shared from
+20:49). GRU seeds 2 and 3 on A: 22.24 / 23.66 %.
+
+- **At matched size the GRU-P beats the whole-sequence S4D** [measured]: −5.1 pts, better on 9 / 9
+  material–seed pairs (5 with seed 1, plus A for seeds 2–3), on every material (A −7.8, B −2.3,
+  C −0.9, D −8.2, E −5.9). Its 18.9 % would rank 5th of 33 and is below SiegenPaderborn's own
+  20.4 % (325 params, different pipeline).
+- **The difference is mainly the handover** [measured]: under the 5.9 offset test the GRU's first
+  prediction carries 0.95 of a prefix offset (S4D 0.49); its step-1 error is 12.6 vs 39.2 % (w100,
+  A/B/D/E, p95). It also stays ahead late (801–900: 21.5 vs 29.6 %).
+- **Consequence for the claims** [inferred]: the 5.8 gain comes from the whole-sequence,
+  no-feedback formulation, not from the S4D layer. At ~1k params a state-injected GRU trained the
+  same way is better. The S4D keeps a compute advantage (one FFT pass) and scales (5.8 addendum).
+  The matched GRU at 3,648 params is running.
 
 ## 6. Decisions log
 
@@ -626,6 +646,7 @@ H in and out.
 | 12-08 | Material C: train and validate on segments that start at zero crossings of H, with H(1) set to 0 | 5.8: every C test segment starts there; validation 38 % vs test 83 % with random segments |
 | 12-08 | Keep `h_input = masked`; drop the held-H input | 5.9: worse on 8 / 8 pairs, at the boundary and at the end |
 | 12-08 | RQ2 as pooled-then-fine-tune on the challenge's own split (10 known → A–E), k = 10 and all | the five test materials are the unseen materials; k = 10 is a few-shot case with a matched scratch baseline |
+| 12-08 | Report the GRU-P result as a negative result for the S4D layer at ~1k params; run GRU seeds 2–3 and a 3,648-param GRU before final claims | 5.11: GRU-P beats S4D-seq on 9 / 9 pairs under the identical recipe |
 | 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper

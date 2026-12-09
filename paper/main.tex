@@ -7,6 +7,8 @@
 \graphicspath{{figures/}}  % filled by scripts/paper_figures.sh from results/
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
+% Title to revisit once GRU seeds 2-3 and the 3,6xx-parameter runs are in (5.11): the S4D layer
+% is not what wins at ~1k params.
 \title{Train as You Infer: A Thousand-Parameter State-Space Model\\
 for Transient Magnetic Hysteresis}
 \author{Harshil~Agarwal and Mohammad~Nayeem~Teli%
@@ -26,7 +28,9 @@ trace the gap to the feedback path: a near-unit gain on fed-back $H$ lets early 
 Removing that path, with an S4D that reads the whole excitation and the known prefix in one
 causal pass, halves the error to 23.5\,\% at 1,017 parameters (three seeds, $\pm$0.3), with
 energy error 5.1\,\%, rank 8 of 37, and an error that no longer grows along the forecast. With
-the feedback removed, model size matters again: 205 parameters give 38.4\,\%. We also find that
+the feedback removed, model size matters again: 205 parameters give 38.4\,\%. The gain comes
+from the formulation, not the S4D layer: a size-matched GRU with state injection, trained the
+same way, does better still (18.9\,\% on one seed). We also find that
 the ``no past $H$'' material's test segments all start at a zero crossing of $H$, and training
 on segments that do the same is necessary for that material. For unseen materials, a model
 pooled over the ten known ferrites transfers poorly zero-shot (63.2\,\%) but is a strong prior:
@@ -51,13 +55,14 @@ form trains in parallel over long sequences. To our knowledge no MC2 entry used 
 questions. \textbf{RQ1:} how accurate can an S4D be at a few hundred to a thousand parameters?
 \textbf{RQ2:} how well does it transfer to materials it never trained on?
 
-Our contributions are: (i) a matched comparison of S4D against recurrent baselines on the
-official MC2 protocol, with a scorer verified against the organizers' published scores, three
-seeds and paired tests; (ii) a diagnosis, on the official test, of why the step-by-step
+Our contributions are: (i) matched comparisons of S4D against recurrent baselines on the
+official MC2 protocol, with a scorer verified against the organizers' published scores, seeds
+and paired tests, in both the step-by-step and the whole-sequence formulation; (ii) a diagnosis, on the official test, of why the step-by-step
 formulation used by the official baseline fails for small models, separating one-step error,
 early compounding and long-horizon accumulation for our models and fourteen re-scored teams;
-(iii) a whole-sequence S4D that removes the feedback path and halves the error at about a
-thousand parameters; and (iv) the observation that one test material's segments all start at an
+(iii) a whole-sequence formulation that removes the feedback path and halves the S4D's error at
+about a thousand parameters, and the finding that at matched size a state-injected GRU gains
+more from it; and (iv) the observation that one test material's segments all start at an
 $H$ zero crossing, which a training sampler must reproduce.
 
 \section{Task, Data and Evaluation}
@@ -197,9 +202,23 @@ bars min--max) and the 32 MC2 submissions, scored by the same scorer.}
 \label{fig:size}
 \end{figure}
 
-\pending{size-matched GRU baseline in the whole-sequence harness, 1,056 params (5.11).}
+% Source: results/gru_seq/README.md, docs/RESEARCH_LOG.md 5.11. ONE SEED for the GRU.
+\pending{GRU-P: one seed; seeds 2--3 and the 3,648-parameter GRU are running.}
+To separate the formulation from the layer, we re-implemented the Performance-Track winner's
+GRU-P \cite{rhino} in our harness and trained it with exactly the same segments, loss, budget,
+selection and split as the whole-sequence S4D. In GRU-P, $H$ is never an input: the output is
+hidden unit 0, scaled by the training maximum of $|H|$, and the known prefix is injected into
+that unit at every known step. With 16 hidden units (1,056 parameters, against 1,017) it scores
+18.9\,\% on the first seed, against 23.2\,\% for the S4D on the same seed, and is better on every
+material (A 26.6 vs.\ 31.6, B 17.5 vs.\ 19.0, C 17.1 vs.\ 18.0, D 15.4 vs.\ 23.6, E 17.9 vs.\
+23.8\,\%) and on all nine material--seed pairs finished so far. It is also below
+SiegenPaderborn's own 325-parameter submission (20.4\,\%), so our recipe does not hold the GRU
+back. At matched size, the large gain of the whole-sequence formulation is therefore not specific
+to the S4D layer; a state-injected recurrent model trained the same way is better. Most of its
+advantage is at the handover (Section~\ref{sec:why}).
 
 \section{Why the Step-by-Step Models Fail}
+\label{sec:why}
 % Sources: results/drift/README.md, results/diagnostics/README.md, docs/RESEARCH_LOG.md 5.6-5.8.
 The official score is aggregated per warm-up block, and the three blocks are disjoint sets of
 sequences, so block scores cannot show how a single forecast evolves. We instead follow the same
@@ -244,7 +263,11 @@ boundary (0.33) and never decays (0.15 at step 900): a stale input the model lea
 down-weight everywhere. The handover is, however, not where most of the remaining error lies:
 replacing the first 25 predicted steps by the truth improves the official score only from 23.5
 to 22.3\,\% (205 parameters: 38.4 to 36.3\,\%). The remaining gap to the best entries is spread
-along the forecast.
+along the forecast. The GRU-P baseline shows what a good handover looks like: its first
+prediction carries $0.95\varepsilon$ of a prefix offset and its first-step error is 12.6\,\%
+(S4D: 39.2\,\%), and it stays ahead to the end of the forecast (steps 801--900: 21.5 vs.\
+29.6\,\%), so its advantage is not only at the boundary.
+% Source: results/gru_seq/README.md (offset test and forecast profile, seed 1).
 % Source: results/seq_hold/README.md, docs/RESEARCH_LOG.md 5.9 (oracle test).
 
 \section{RQ2: Unseen Materials}
@@ -296,18 +319,22 @@ Material~C sampler uses a property measured on that material's test ground truth
 (Section~\ref{sec:c}). Material~A has 98 training sequences in our split and the largest
 uncertainty. The 205-parameter whole-sequence model is unstable on Material~C across seeds
 (58.5, 22.6 and 26.5\,\%). The comparison with SiegenPaderborn's 325-parameter GRU is across
-different training pipelines; our own matched GRU baseline is \pending{5.11}. Compute was a
-laptop GPU (Apple M3 Pro); the 30 whole-sequence runs took 4.1 hours.
+different training pipelines; our own matched GRU-P baseline uses the same pipeline but has one
+complete seed so far \pending{seeds 2--3}. The GRU trains on CPU and the S4D on the laptop GPU,
+so their training times are not comparable. Compute was a laptop (Apple M3 Pro); the 30
+whole-sequence S4D runs took 4.1 hours.
 
 \section{Conclusion}
-For transient hysteresis prediction at about a thousand parameters, how a structured SSM is
-trained matters more than its size. Rolled out step by step on its own predictions, a small S4D
-compounds its errors through a near-unit feedback gain; trained and run on whole segments as it
-is scored, the same family reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
-the error, with stable seeds and an error that does not grow along the forecast. The model
-uses only about half of the last known $H$ at the boundary, but an oracle test shows that fixing
-the handover alone would gain one to two points; closing the remaining gap to the best small
-entries requires a more accurate model of the hysteresis itself over the whole forecast.
+\pending{revise after GRU seeds 2--3 and the 3,649-parameter runs.}
+For transient hysteresis prediction at about a thousand parameters, how the model is trained
+matters more than which sequence layer it uses. Rolled out step by step on its own predictions,
+a small S4D compounds its errors through a near-unit feedback gain; trained and run on whole
+segments as it is scored, it reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
+the error, with stable seeds and an error that does not grow along the forecast. Under the same
+formulation, a size-matched GRU that injects the known $H$ into its output unit does better
+(18.9\,\% on one seed), mainly because it carries the last known value across the boundary,
+which the S4D does only halfway. An S4D with an explicit anchor of that kind is the natural next
+step.
 
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}

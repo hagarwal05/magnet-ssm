@@ -45,6 +45,10 @@ no H noise. **Takeaways:**
 - **Error no longer grows along the forecast** (+3.9 pts over 900 steps, against +38.4 for the
   step model). The remaining weak point is the first steps after the warm-up (step-1 error
   41 % vs 16 %).
+- **But the S4D layer is not what wins at this size** (1 seed, more running): the
+  winner-style GRU-P at 1,056 params, trained with exactly the same recipe, scores **18.9 %**
+  vs 23.2 % for the S4D on the same seed, better on every material (`results/gru_seq/`, §5.11).
+  It carries the last known H across the boundary (step-1 error 12.6 vs 39.2 %).
 - **Material C fix:** C's test segments all start at a zero crossing of H, unlike random
   training segments. Training C on such segments took the small model's seed 1 from 83.0 to
   58.5 %. The medium model scores 17.6 % on C.
@@ -86,8 +90,10 @@ Ranked and sourced in `docs/LITERATURE_REVIEW.md` §9.
 4. ~~**RQ2**~~ **done, 3 seeds** (`results/rq2_seq/`, §5.10): zero-shot 63.2 %; fine-tune on 10
    target sequences 32.1 % vs 50.8 % from scratch on the same 10; fine-tune on all target data
    24.3 % vs 23.5 % in-domain (no gain).
-5. **Size-matched GRU baseline:** the winner's GRU in our harness at ~205 and ~1,017
-   parameters (§9 item 8).
+5. **Size-matched GRU-P baseline** (§9 item 8): seed 1 done (`results/gru_seq/`, §5.11),
+   18.9 % at 1,056 params, ahead of the S4D at 1,017. Seeds 2–3 and a 3,648-param GRU running.
+6. **Third S4D size** (3,649 params): seed 1 at 15.7 %, seeds 2–3 running (`results/seq_AtoE/`).
+7. **An S4D with an explicit anchor at the boundary**, the GRU-P's mechanism (not started).
 
 ## Documentation map
 
@@ -152,6 +158,7 @@ src/
     baseline_lstm.py   OfficialLSTM (771) and TutorialLSTM (2,399); load upstream .sd strictly
     ssm.py             S4D model (step-by-step, 80-step window); width/depth/state configurable
     s4d_seq.py         whole-sequence S4D: one pass over 1,000 steps, FFT convolution, no feedback
+    gru_seq.py         GRU-P baseline (winner-style state injection) in the same interface
   train.py             next-step training, H-history noise, multi-step stage, rollout selection
   evaluate.py          metrics + param count for references, checkpoints, or bare .sd files
   score_submission.py  score any H_Material {A..E}.csv folder exactly as Evaluation_Read.m
@@ -171,7 +178,7 @@ tests/                 metrics vs upstream outputs, rollout vs the notebook, SSM
 scripts/runs/          exact launch scripts of every real-data run
 results/
   seq_AtoE/            current headline: whole-sequence S4D, 3 seeds (RESEARCH_LOG §5.8)
-  seq_hold/ rq2_seq/   held-H ablation (§5.9), RQ2 (§5.10)
+  seq_hold/ rq2_seq/ gru_seq/   held-H ablation (§5.9), RQ2 (§5.10), GRU-P baseline (§5.11)
   seeds3/ drift/ diagnostics/   step-by-step models and their diagnosis (§5.5–5.7)
   final_AtoE/ final_AtoE_hnoise/ sweep_noise/   earlier stages (§5.2–5.4)
   reference/           leaderboard tables (transcribed and from Result_Final.xlsx)
