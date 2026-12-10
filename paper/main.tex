@@ -27,10 +27,11 @@ own predictions, a 1,001-parameter S4D reaches 50.8\,\% 95th-percentile sequence
 trace the gap to the feedback path: a near-unit gain on fed-back $H$ lets early errors compound.
 Removing that path, with an S4D that reads the whole excitation and the known prefix in one
 causal pass, halves the error to 23.5\,\% at 1,017 parameters (three seeds, $\pm$0.3), with
-energy error 5.1\,\%, rank 8 of 37, and an error that no longer grows along the forecast. With
-the feedback removed, model size matters again: 205 parameters give 38.4\,\%. The gain comes
-from the formulation, not the S4D layer: a size-matched GRU with state injection, trained the
-same way, does better still (18.9\,\% on one seed). We also find that
+an error that no longer grows along the forecast. With the feedback removed, model size matters
+again: 205, 1,017 and 3,649 parameters give 38.4, 23.5 and 16.3\,\%, the last of which would
+place 4th among the 32 teams. The gain comes from the formulation more than from the S4D layer: a
+re-implementation of the winning team's GRU, trained the same way, is better at about a
+thousand parameters (18.6\,\%) and close at 3,648 (14.7\,\%, one seed). We also find that
 the ``no past $H$'' material's test segments all start at a zero crossing of $H$, and training
 on segments that do the same is necessary for that material. For unseen materials, a model
 pooled over the ten known ferrites transfers poorly zero-shot (63.2\,\%) but is a strong prior:
@@ -141,24 +142,28 @@ such.
 \begin{table}[t]
 \centering
 \caption{Official A--E sequence and energy error (95th percentile, \%, mean over A--E), mean
-$\pm$ s.d.\ over three seeds. Rank among the 32 MC2 teams and our five models.}
+$\pm$ s.d.\ over three seeds unless marked. Rank among the 32 MC2 teams and our eight models.}
 \label{tab:main}
 \begin{tabular}{@{}lrccr@{}}
 \toprule
 Model & Params & Sequence & Energy & Rank \\
 \midrule
-Whole-seq.\ S4D (ours) & 1,017 & \textbf{23.5 $\pm$ 0.3} & 5.1 $\pm$ 0.2 & 8 \\
-Whole-seq.\ S4D (ours) & 205 & 38.4 $\pm$ 3.2 & 10.1 $\pm$ 0.6 & 16 \\
-Step-by-step S4D (ours) & 1,001 & 50.8 $\pm$ 5.1 & 16.0 $\pm$ 0.8 & 21 \\
-Step-by-step S4D (ours) & 205 & 52.4 $\pm$ 3.3 & 19.6 $\pm$ 6.6 & 23 \\
-Dual-LSTM, retrained & 771 & 64.0 $\pm$ 5.9 & 14.9 $\pm$ 2.5 & 26 \\
+Whole-seq.\ S4D (ours) & 3,649 & \textbf{16.3 $\pm$ 0.5} & 3.7 $\pm$ 0.1 & 5 \\
+Whole-seq.\ S4D (ours) & 1,017 & 23.5 $\pm$ 0.3 & 5.1 $\pm$ 0.2 & 11 \\
+Whole-seq.\ S4D (ours) & 205 & 38.4 $\pm$ 3.2 & 10.1 $\pm$ 0.6 & 19 \\
+GRU-P re-impl., same recipe & 3,648 & 14.7 (1 seed) & 3.2 & 4 \\
+GRU-P re-impl., same recipe & 1,056 & 18.6 $\pm$ 0.4 & 4.9 $\pm$ 1.2 & 7 \\
+Step-by-step S4D (ours) & 1,001 & 50.8 $\pm$ 5.1 & 16.0 $\pm$ 0.8 & 24 \\
+Step-by-step S4D (ours) & 205 & 52.4 $\pm$ 3.3 & 19.6 $\pm$ 6.6 & 26 \\
+Dual-LSTM, retrained & 771 & 64.0 $\pm$ 5.9 & 14.9 $\pm$ 2.5 & 29 \\
 \midrule
 Hefei \cite{hefei} & 6,564 & 9.2 & 1.6 & 1 \\
-SiegenPaderborn \cite{rhino} & 325 & 20.4 & 3.4 & 6 \\
-XJTU1 & 1.35\,M & 22.5 & 3.6 & 7 \\
-Sydney & 4,777 & 24.6 & 5.4 & 9 \\
-Cambridge & 1,182 & 37.0 & 9.2 & 15 \\
-Georgia Tech \cite{gatech} & 83 & 38.8 & 8.0 & 17 \\
+Southeast1 & 22,197 & 14.5 & 2.7 & 3 \\
+Eindhoven & 81,893 & 17.7 & 2.4 & 6 \\
+SiegenPaderborn \cite{rhino} & 325 & 20.4 & 3.4 & 9 \\
+XJTU1 & 1.35\,M & 22.5 & 3.6 & 10 \\
+Cambridge & 1,182 & 37.0 & 9.2 & 18 \\
+Georgia Tech \cite{gatech} & 83 & 38.8 & 8.0 & 20 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -171,8 +176,10 @@ Georgia Tech \cite{gatech} & 83 & 38.8 & 8.0 & 17 \\
 \toprule
 Model (params) & A & B & C & D & E \\
 \midrule
+Whole-seq.\ S4D (3,649) & 20.7 & 12.7 & 15.9 & 16.8 & 15.5 \\
 Whole-seq.\ S4D (1,017) & 32.0 & 19.2 & 17.6 & 25.4 & 23.2 \\
 Whole-seq.\ S4D (205) & 45.8 & 29.1 & 35.9 & 41.3 & 39.9 \\
+GRU-P re-impl.\ (1,056) & 24.2 & 16.9 & 17.9 & 15.9 & 18.0 \\
 Step-by-step S4D (1,001) & 99.0 & 31.6 & 47.2 & 30.6 & 45.7 \\
 Step-by-step S4D (205) & 91.6 & 24.4 & 57.3 & 35.6 & 53.3 \\
 \bottomrule
@@ -185,11 +192,13 @@ parameters ($-11.6$ points for 205 parameters, better on 14 of 15 material--seed
 paired sign-flip $p=0.001$), but the two S4D sizes are indistinguishable ($-1.6$ points,
 $p=0.61$) and both sit near rank 20. The whole-sequence S4D at 1,017 parameters scores
 23.5\,\%, better than its step-by-step counterpart on all 15 pairs ($-27.3$ points, $p=10^{-4}$),
-with energy error falling from 16.0 to 5.1\,\% and the seed spread from 5.1 to 0.3 points. It
-ranks 8th of 37, between XJTU1 (1.35\,M parameters) and Sydney (4,777). Among entries under
-10,000 parameters only Hefei and SiegenPaderborn are ahead; SiegenPaderborn reaches 20.4\,\%
-with 325 parameters, so we do not claim the small-model frontier. With the feedback removed,
-size pays: 1,017 parameters beat 205 on every pair ($-14.9$ points, $p=10^{-4}$).
+with energy error falling from 16.0 to 5.1\,\% and the seed spread from 5.1 to 0.3 points. With
+the feedback removed, size pays: the error falls from 38.4 to 23.5 to 16.3\,\% for 205, 1,017
+and 3,649 parameters, every step better on all 15 pairs ($p=6\cdot10^{-5}$ each), with no sign
+of saturation. At 3,649 parameters it would place 4th among the 32 teams, behind Hefei,
+Fuzhou and Southeast1 (6.6k--63k parameters) and ahead of Eindhoven (82k), Tsinghua (2.2\,M)
+and SiegenPaderborn. SiegenPaderborn still reaches 20.4\,\% with 325 parameters, so we do not
+claim the small-model frontier.
 Table~\ref{tab:mat} shows the gain is largest on Material~A (98 training sequences in our split):
 99.0 to 32.0\,\%, so the step models' failure there was a rollout failure, not only a small-data
 one.
@@ -202,20 +211,23 @@ bars min--max) and the 32 MC2 submissions, scored by the same scorer.}
 \label{fig:size}
 \end{figure}
 
-% Source: results/gru_seq/README.md, docs/RESEARCH_LOG.md 5.11. ONE SEED for the GRU.
-\pending{GRU-P: one seed; seeds 2--3 and the 3,648-parameter GRU are running.}
+% Source: results/gru_seq/README.md, results/seq_AtoE/README.md addendum, RESEARCH_LOG 5.11.
+\pending{3,648-parameter GRU-P: one seed; seeds 2--3 running.}
 To separate the formulation from the layer, we re-implemented the Performance-Track winner's
 GRU-P \cite{rhino} in our harness and trained it with exactly the same segments, loss, budget,
 selection and split as the whole-sequence S4D. In GRU-P, $H$ is never an input: the output is
 hidden unit 0, scaled by the training maximum of $|H|$, and the known prefix is injected into
 that unit at every known step. With 16 hidden units (1,056 parameters, against 1,017) it scores
-18.9\,\% on the first seed, against 23.2\,\% for the S4D on the same seed, and is better on every
-material (A 26.6 vs.\ 31.6, B 17.5 vs.\ 19.0, C 17.1 vs.\ 18.0, D 15.4 vs.\ 23.6, E 17.9 vs.\
-23.8\,\%) and on all nine material--seed pairs finished so far. It is also below
-SiegenPaderborn's own 325-parameter submission (20.4\,\%), so our recipe does not hold the GRU
-back. At matched size, the large gain of the whole-sequence formulation is therefore not specific
-to the S4D layer; a state-injected recurrent model trained the same way is better. Most of its
-advantage is at the handover (Section~\ref{sec:why}).
+18.6 $\pm$ 0.4\,\% over three seeds, against 23.5\,\% for the S4D, better on 13 of 15
+material--seed pairs ($-4.9$ points, $p=4\cdot10^{-4}$); only on Material~C is the S4D slightly
+ahead. It is also below SiegenPaderborn's own 325-parameter submission (20.4\,\%), so our recipe
+does not hold the GRU back. At about a thousand parameters, the large gain of the whole-sequence
+formulation is therefore not specific to the S4D layer; a state-injected recurrent model trained
+the same way is better. At 3,648 parameters the gap narrows to 1.1 points (14.7 vs.\ 16.3\,\%,
+GRU better on 3 of 5 materials, one GRU seed), which does not establish a difference. Giving the
+S4D the GRU's handover, an output anchored to the last known $H$ with a learned decay, did not
+help ($-0.4$ points, better on 5 of 12 pairs), so the GRU's advantage at small size is not its
+handover alone.
 
 \section{Why the Step-by-Step Models Fail}
 \label{sec:why}
@@ -319,22 +331,23 @@ Material~C sampler uses a property measured on that material's test ground truth
 (Section~\ref{sec:c}). Material~A has 98 training sequences in our split and the largest
 uncertainty. The 205-parameter whole-sequence model is unstable on Material~C across seeds
 (58.5, 22.6 and 26.5\,\%). The comparison with SiegenPaderborn's 325-parameter GRU is across
-different training pipelines; our own matched GRU-P baseline uses the same pipeline but has one
-complete seed so far \pending{seeds 2--3}. The GRU trains on CPU and the S4D on the laptop GPU,
-so their training times are not comparable. Compute was a laptop (Apple M3 Pro); the 30
-whole-sequence S4D runs took 4.1 hours.
+different training pipelines; our matched GRU-P re-implementation uses our pipeline, with three
+seeds at 1,056 parameters and one at 3,648 \pending{seeds 2--3}. The GRU trains on CPU and the S4D
+on the laptop GPU, so their training times are not comparable. Compute was a laptop (Apple M3
+Pro); the 45 whole-sequence S4D runs took 7.7 hours of training.
 
 \section{Conclusion}
-\pending{revise after GRU seeds 2--3 and the 3,649-parameter runs.}
-For transient hysteresis prediction at about a thousand parameters, how the model is trained
-matters more than which sequence layer it uses. Rolled out step by step on its own predictions,
-a small S4D compounds its errors through a near-unit feedback gain; trained and run on whole
-segments as it is scored, it reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half
-the error, with stable seeds and an error that does not grow along the forecast. Under the same
-formulation, a size-matched GRU that injects the known $H$ into its output unit does better
-(18.9\,\% on one seed), mainly because it carries the last known value across the boundary,
-which the S4D does only halfway. An S4D with an explicit anchor of that kind is the natural next
-step.
+\pending{final sentence on the 3,648-parameter comparison once GRU seeds 2--3 are in.}
+For transient hysteresis prediction with small models, how the model is trained matters more
+than which sequence layer it uses. Rolled out step by step on its own predictions, a small S4D
+compounds its errors through a near-unit feedback gain; trained and run on whole segments as it
+is scored, it reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half the error, with
+stable seeds and an error that does not grow along the forecast, and 16.3\,\% at 3,649
+parameters. Under the same formulation, a re-implementation of the winning team's state-injected
+GRU is better at about a thousand parameters and close at about 3,600. Its small-size advantage
+is not its handover alone: giving the S4D the same anchor did not help. For new materials, a
+model pretrained on the known ones is not usable as is, but ten target sequences are enough to
+recover most of the accuracy of a model trained on all of them.
 
 \bibliographystyle{IEEEtran}
 \begin{thebibliography}{99}

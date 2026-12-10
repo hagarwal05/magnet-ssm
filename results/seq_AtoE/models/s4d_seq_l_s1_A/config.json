@@ -1,0 +1,41 @@
+{
+  "train_config": {
+    "size": "l",
+    "seed": 1,
+    "split_seed": 1,
+    "epochs": 200,
+    "segments_per_epoch": 8192,
+    "batch_size": 128,
+    "lr": 0.003,
+    "weight_decay": 0.0,
+    "grad_clip": 1.0,
+    "val_every": 5,
+    "val_segments": 500,
+    "h_input": "masked",
+    "arch": "s4d_seq",
+    "device": "mps"
+  },
+  "material": "A",
+  "best_epoch": 170,
+  "best_val_official": 14.547279143912695,
+  "warmups": [
+    100,
+    500,
+    900
+  ],
+  "zero_start": false,
+  "n_train_seqs": 98,
+  "n_val_segments": 21,
+  "norm": {
+    "mean_B": -2.9281066652070452e-06,
+    "std_B": 0.14910531315586809,
+    "mean_H": -0.2535248745207955,
+    "std_H": 23.427633145962414,
+    "mean_out": -0.2535248745207955,
+    "std_out": 23.427633145962414,
+    "mean_Scal": -2.9281066652070452e-06,
+    "std_Scal": 0.14910531315586809,
+    "mean_T": 48.826530612244895,
+    "std_T": 18.193980564452495
+  }
+}

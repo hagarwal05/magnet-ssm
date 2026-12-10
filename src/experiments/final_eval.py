@@ -129,7 +129,7 @@ def run_one(key: str, letter: str, cfg: TrainConfig, packed: Path, out: Path, ru
     }
 
 
-def summarize(df: pd.DataFrame, out: Path) -> pd.DataFrame:
+def summarize(df: pd.DataFrame, out: Path, families=None) -> pd.DataFrame:
     lb = pd.read_csv(LEADERBOARD)
     if "seed" not in df.columns:
         df = df.assign(seed=1)
@@ -154,7 +154,7 @@ def summarize(df: pd.DataFrame, out: Path) -> pd.DataFrame:
         sweep = per_seed.rename(columns={"seq": "official_seq"}).assign(model=lambda d: d["arch"])
         lb_avg = pd.read_csv(LEADERBOARD.parent / "leaderboard_mc2.csv")
         plot_error_vs_params(sweep, out / "error_vs_params", metric="official_seq", leaderboard=lb_avg,
-                             test_label="A–E official test", same_test_set=True)
+                             test_label="A–E official test", same_test_set=True, families=families)
     return table
 
 
