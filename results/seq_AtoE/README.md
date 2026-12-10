@@ -98,7 +98,7 @@ validates for three series in a scatter, so the Dual-LSTM is left out of the fig
 
 | model | params | seeds 1 / 2 / 3 | **mean ± sd** | energy | rank / 40 |
 |---|---|---|---|---|---|
-| GRU-P (same recipe), large | 3,648 | 14.66 / – / – | 14.66 (1 seed) | 3.24 | 4 |
+| GRU-P (same recipe), large | 3,648 | 14.66 / 14.70 / 14.59 | 14.65 ± 0.06 | 3.36 ± 0.26 | 4 |
 | **Whole-seq. S4D, large** | 3,649 | 15.74 / 16.62 / 16.57 | **16.31 ± 0.49** | 3.66 ± 0.10 | 5 |
 | GRU-P (same recipe) | 1,056 | 18.90 / 18.19 / 18.67 | 18.58 ± 0.36 | 4.93 ± 1.21 | 7 |
 | Whole-seq. S4D | 1,017 | 23.19 / 23.68 / 23.61 | 23.49 ± 0.27 | 5.13 ± 0.19 | 11 |
@@ -119,9 +119,11 @@ Paired (exact sign-flip, material–seed pairs):
 | S4D large − S4D 1,017 | −7.2 pts | 15 / 15 | 6e-5 |
 | S4D 1,017 − S4D 205 | −14.9 pts | 15 / 15 | 6e-5 |
 | GRU-P 1,056 − S4D 1,017 | −4.9 pts | 13 / 15 | 4e-4 |
-| GRU-P large − S4D large | −1.1 pts | 3 / 5 | 0.38 (1 GRU seed) |
+| GRU-P large − S4D large | −1.7 pts | 11 / 15 | 0.006 |
+| GRU-P large − GRU-P 1,056 | −3.9 pts | 15 / 15 | 6e-5 |
 
 - **The size curve keeps going down:** 38.4 → 23.5 → 16.3 % for 205 → 1,017 → 3,649 params,
   every step better on every pair. No sign of saturation yet.
-- **At ~1k params the GRU-P is better** (−4.9 pts, 13 / 15). **At ~3.6k the two are close** (−1.1
-  pts, the GRU better on 3 of 5 materials, one GRU seed). GRU seeds 2–3 at this size are running.
+- **The GRU-P is better at both sizes, by less at the larger one:** −4.9 pts at ~1k (13 / 15
+  pairs) and −1.7 pts at ~3.6k (11 / 15, p = 0.006). At ~3.6k the gap is mostly D (−5.1); on B and
+  C the two are level (−0.1, +0.2). Both families improve with size on every pair.

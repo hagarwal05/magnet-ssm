@@ -590,7 +590,7 @@ Findings:
 - Caveats: k = 10 only; the fine-tune recipe was not tuned; the 10-sequence conditions keep
   final weights because 10 sequences leave nothing to validate on; no material identity input.
 
-### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[result, 3 seeds at ~1k; 1 seed at ~3.6k]**
+### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[result, 3 seeds]**
 
 `src/models/gru_seq.py`: SiegenPaderborn-style GRU-P (LITERATURE_REVIEW §9 item 8). H is hidden
 unit 0, the warm-up is injected into that unit at every known step, inputs are B, ΔB, Δ²B and T,
@@ -641,6 +641,16 @@ GRU per-material minutes (CPU, shared): hidden 16 about 34–41, hidden 32 about
 - At ~3.6k params the gap narrows to about 1 pt and is not established (one GRU seed) [measured].
   GRU-P large seeds 2–3 running from 2026-12-09.
 
+**Note added 2026-12-10: large GRU, 3 seeds.** GRU-P l (hidden 32, 3,648 params) seeds 1 / 2 / 3:
+14.66 / 14.70 / 14.59, **14.65 ± 0.06 %** (energy 3.36 ± 0.26). Per material A 18.6, B 12.5, C 16.0,
+D 11.8, E 14.3. Against S4D-seq-l (16.31 ± 0.49) over 15 pairs: **−1.7 pts, better on 11 / 15,
+p = 0.006** (A −2.1, B −0.1, C +0.2, D −5.1, E −1.2). GRU-P l − GRU-P m −3.9 pts, 15 / 15.
+
+- **At matched size the GRU-P is better at both ~1k and ~3.6k** [measured, 3 seeds each]. The gap
+  narrows with size (4.9 → 1.7 pts); at ~3.6k it is concentrated on D, and B and C are level.
+- Both families improve with size on every pair, and both large models would place 4th among
+  the 32 teams (GRU 14.65, S4D 16.31; Southeast1 14.51 at 22k params is 3rd).
+
 **Anchored-output S4D (`--anchor`, 1,018 params, 3 seeds, A/B/D/E), 2026-12-09:** the GRU's
 boundary mechanism given to the S4D. A/B/D/E means 25.13 / 23.61 / 24.97 vs 24.48 / 25.23 / 25.15
 without it: −0.4 pts, better on 5 / 12 pairs. **No effect** [measured]. The GRU's advantage at ~1k
@@ -670,6 +680,7 @@ is not its handover alone (`results/seq_anchor/`).
 | 12-08 | Keep `h_input = masked`; drop the held-H input | 5.9: worse on 8 / 8 pairs, at the boundary and at the end |
 | 12-08 | RQ2 as pooled-then-fine-tune on the challenge's own split (10 known → A–E), k = 10 and all | the five test materials are the unseen materials; k = 10 is a few-shot case with a matched scratch baseline |
 | 12-08 | Report the GRU-P result as a negative result for the S4D layer at ~1k params; run GRU seeds 2–3 and a 3,648-param GRU before final claims | 5.11: GRU-P beats S4D-seq on 9 / 9 pairs under the identical recipe |
+| 12-10 | Final RQ1 framing: the whole-sequence formulation is the contribution; the S4D layer is competitive and scales but a matched GRU-P is better at both sizes tested | 5.11: −4.9 pts at ~1k, −1.7 pts at ~3.6k, 3 seeds each |
 | 12-08 | Stay on the Mac's MPS GPU rather than a cloud GPU | the non-AR model trains in ~3–9 min per material, so a T4 would save little; Modal or Colab remain options for larger sweeps |
 
 ## 7. Open caveats for the paper

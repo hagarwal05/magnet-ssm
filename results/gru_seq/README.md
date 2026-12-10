@@ -1,4 +1,4 @@
-# Size-matched GRU-P baseline in the whole-sequence harness (2026-12-08, CPU) **[preliminary, 1 seed]**
+# Size-matched GRU-P baseline in the whole-sequence harness (2026-12-08/10, CPU), 3 seeds
 
 The Performance-Track winner's model family (SiegenPaderborn's RHINO-MAG GRU-P,
 LITERATURE_REVIEW §9 item 8), re-implemented in our harness (`src/models/gru_seq.py`) and trained
@@ -17,7 +17,7 @@ and the same split. The two models differ only in the sequence model:
 | compute | FFT convolution, MPS | one GRUCell step at a time, CPU, 2 threads |
 
 Launch scripts `scripts/runs/gru_seq.sh` (seed 1) and `scripts/runs/gru_seq_more.sh` (seeds 2–3,
-size l). Seed 1 ran 19:11 → 22:02. **Seeds 2 and 3 are running.**
+size l). All runs finished 2026-12-10 02:57; see the 3-seed section at the end.
 
 A first version that carried H in sd units saturated at |H| = 1 sd, because a GRU state is
 bounded by 1. Its partial A/B results are kept in `results/gru_seq_zscore/` and are not a fair
@@ -55,7 +55,7 @@ Offset diagnostic (as in RESEARCH_LOG 5.9: add 0.2 sd to the whole known prefix,
 | GRU-P 1,056 | **0.95** | 0.90 | 0.68 | 0.30 | 0.17 |
 | whole-seq. S4D 1,017 | 0.49 | 0.60 | 0.44 | 0.15 | 0.08 |
 
-## Reading (1 seed)
+## Reading (1 seed; superseded where noted by the 3-seed section below)
 
 - **At ~1k parameters the GRU-P beats our whole-sequence S4D** on every material, by 4.3 pts on
   the A–E mean (18.9 vs 23.2 %), under the identical recipe. It is also below SiegenPaderborn's
@@ -70,6 +70,30 @@ Offset diagnostic (as in RESEARCH_LOG 5.9: add 0.2 sd to the whole known prefix,
   matched size, a recurrent model with state injection, trained the same way, is better. The
   S4D's advantages are compute (one FFT pass; 44 vs 170 training minutes for seed 1, though on
   different hardware) and that it scales: S4D-seq-l (3,649 params) is at 15.7 % on seed 1. The
-  matched GRU at 3,648 params is running (`gru_seq_l`).
+  matched GRU at 3,648 params is running (`gru_seq_l`). *Done since: 14.65 % vs 16.31 %, below.*
 - An S4D with an injected or explicit anchor at the boundary (the GRU's mechanism) is the
-  obvious next experiment [inferred, not run].
+  obvious next experiment [inferred, not run]. *Run since, no effect: `results/seq_anchor/`.*
+
+## 3-seed results at both sizes (2026-12-10)
+
+GRU-P m (hidden 16, 1,056 params) seeds 2–3 ran 20:49 → 00:09; GRU-P l (hidden 32, 3,648 params)
+seed 1 ran 22:02 → 01:46 and seeds 2–3 ran 23:40 → 02:57, all on CPU with 2 threads, sharing the
+machine (`scripts/runs/gru_seq_more.sh`). Large GRU, minutes per material: A 42, B 50, C 39,
+D 38, E 36.
+
+| model | params | seeds 1 / 2 / 3 | **mean ± sd** | energy | A | B | C | D | E |
+|---|---|---|---|---|---|---|---|---|---|
+| GRU-P l | 3,648 | 14.66 / 14.70 / 14.59 | **14.65 ± 0.06** | 3.36 ± 0.26 | 18.6 | 12.5 | 16.0 | 11.8 | 14.3 |
+| S4D-seq l | 3,649 | 15.74 / 16.62 / 16.57 | 16.31 ± 0.49 | 3.66 ± 0.10 | 20.7 | 12.7 | 15.9 | 16.8 | 15.5 |
+| GRU-P m | 1,056 | 18.90 / 18.19 / 18.67 | **18.58 ± 0.36** | 4.93 ± 1.21 | 24.2 | 16.9 | 17.9 | 15.9 | 18.0 |
+| S4D-seq m | 1,017 | 23.19 / 23.68 / 23.61 | 23.49 ± 0.27 | 5.13 ± 0.19 | 32.0 | 19.2 | 17.6 | 25.4 | 23.2 |
+
+Paired over 15 material–seed pairs (exact sign-flip): GRU-P − S4D-seq at ~1k **−4.9 pts, 13 / 15,
+p = 4e-4**; at ~3.6k **−1.7 pts, 11 / 15, p = 0.006** (A −2.1, B −0.1, C +0.2, D −5.1, E −1.2).
+GRU-P l − GRU-P m −3.9 pts, 15 / 15.
+
+- **The GRU-P is better than the S4D at both sizes**, and the gap shrinks from 4.9 to 1.7 pts as
+  both grow. At ~3.6k it comes mostly from Material D; on B and C the two are level.
+- The GRU-P large (14.65 %) would place 4th among the 32 teams, just behind Southeast1 (14.51 %,
+  22,197 params). The S4D large (16.31 %) would also place 4th.
+- The large GRU is the most seed-stable model we trained (sd 0.06 pts).
