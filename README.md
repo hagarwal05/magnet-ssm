@@ -8,21 +8,23 @@ protocol, then score them on the official A–E test set with the organizers' me
 number is directly comparable to the 32-team leaderboard.
 
 - **RQ1, efficiency:** can an S4D model match competitive accuracy with few parameters
-  (official error vs parameter count)?
+  (official error vs parameter count)? **Answered, 3 seeds:** yes once it is trained on whole
+  sequences. 3,649 params gives 16.3 %, which would place 4th among the 32 teams. A matched GRU-P
+  trained the same way is better at both sizes tested (by 4.9 pts at ~1k, 1.7 at ~3.6k).
 - **RQ2, generalization:** how well does it transfer to materials it never trained on?
   **Done, 3 seeds** (train on the 10 known materials, test on A–E; `results/rq2_seq/`):
   zero-shot is poor (63.2 %), but the pooled model is a strong few-shot prior. Fine-tuned on 10
   target sequences it scores 32.1 %, against 50.8 % from scratch on the same 10 (better on
   15 / 15 material–seed pairs).
 
-## Current results (3 seeds unless marked, 2026-12-09)
+## Current results (3 seeds each, 2026-12-10)
 
 Official A–E sequence error (p95 per warm-up block, averaged over blocks, then over A–E;
 lower is better). Seeds vary init and batch order on a fixed split.
 
 | model | params | sequence error (%) | energy error (%) | rank / 40 |
 |---|---|---|---|---|
-| GRU-P re-implementation, same recipe | 3,648 | 14.7 (1 seed) | 3.2 | 4 |
+| GRU-P re-implementation, same recipe | 3,648 | 14.7 ± 0.1 | 3.4 ± 0.3 | 4 |
 | **Whole-sequence S4D (ours)** | 3,649 | **16.3 ± 0.5** | 3.7 ± 0.1 | **5** |
 | GRU-P re-implementation, same recipe | 1,056 | 18.6 ± 0.4 | 4.9 ± 1.2 | 7 |
 | **Whole-sequence S4D (ours)** | 1,017 | **23.5 ± 0.3** | 5.1 ± 0.2 | 11 |
@@ -47,10 +49,10 @@ no H noise. **Takeaways:**
   41 % vs 16 %).
 - **Bigger keeps helping:** 205 → 1,017 → 3,649 params gives 38.4 → 23.5 → 16.3 %, every
   step better on every material–seed pair. 16.3 % would place 4th among the 32 teams.
-- **But the S4D layer is not what wins at ~1k params:** a re-implementation of the winning
-  team's GRU-P, trained with exactly our recipe, scores 18.6 % at 1,056 params (better on 13 / 15
-  pairs). At ~3.6k params the two are close (14.7 vs 16.3 %, one GRU seed, more running).
-  Giving the S4D the GRU's anchored start did not help (`results/seq_anchor/`).
+- **But the S4D layer is not the better sequence model here:** a re-implementation of the
+  winning team's GRU-P, trained with exactly our recipe, is better at both sizes: 18.6 vs
+  23.5 % at ~1k params (13 / 15 pairs) and 14.7 vs 16.3 % at ~3.6k (11 / 15, p = 0.006). The gap
+  shrinks with size. Giving the S4D the GRU's anchored start did not help (`results/seq_anchor/`).
 - **Material C fix:** C's test segments all start at a zero crossing of H, unlike random
   training segments. Training C on such segments took the small model's seed 1 from 83.0 to
   58.5 %. The medium model scores 17.6 % on C.
@@ -92,8 +94,8 @@ Ranked and sourced in `docs/LITERATURE_REVIEW.md` §9.
 4. ~~**RQ2**~~ **done, 3 seeds** (`results/rq2_seq/`, §5.10): zero-shot 63.2 %; fine-tune on 10
    target sequences 32.1 % vs 50.8 % from scratch on the same 10; fine-tune on all target data
    24.3 % vs 23.5 % in-domain (no gain).
-5. ~~Size-matched GRU-P baseline~~ **done at ~1k, 3 seeds** (`results/gru_seq/`, §5.11): 18.6 %
-   vs 23.5 % for the S4D. At ~3.6k: one seed (14.7 vs 16.3 %), seeds 2–3 running.
+5. ~~Size-matched GRU-P baseline~~ **done, 3 seeds at both sizes** (`results/gru_seq/`, §5.11):
+   GRU-P 18.6 vs S4D 23.5 % at ~1k, 14.7 vs 16.3 % at ~3.6k.
 6. ~~Third S4D size~~ **done** (3,649 params, 16.3 ± 0.5 %, `results/seq_AtoE/`).
 7. ~~S4D with the GRU's anchored start~~ **done, no effect** (`results/seq_anchor/`, §5.11).
 

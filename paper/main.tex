@@ -1,14 +1,13 @@
 % Workshop-style draft (IEEE TPEL / IEEEtran), first full draft 2026-12-08.
 % Every number is copied from a committed results/ file; the source is given in a comment next
-% to each table or claim. Sections marked [PENDING] wait for runs that are still in progress
-% (docs/RESEARCH_LOG.md 5.11). Do not edit numbers here without updating their source.
+% to each table or claim. Do not edit numbers here without updating their source.
 \documentclass[journal]{IEEEtran}
 \usepackage{amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
 \graphicspath{{figures/}}  % filled by scripts/paper_figures.sh from results/
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
-% Title to revisit once GRU seeds 2-3 and the 3,6xx-parameter runs are in (5.11): the S4D layer
-% is not what wins at ~1k params.
+% Title: the finding is the formulation, not the S4D layer (5.11); a matched GRU-P is better at
+% both sizes tested. Consider a title that leads with the formulation.
 \title{Train as You Infer: A Thousand-Parameter State-Space Model\\
 for Transient Magnetic Hysteresis}
 \author{Harshil~Agarwal and Mohammad~Nayeem~Teli%
@@ -31,7 +30,7 @@ an error that no longer grows along the forecast. With the feedback removed, mod
 again: 205, 1,017 and 3,649 parameters give 38.4, 23.5 and 16.3\,\%, the last of which would
 place 4th among the 32 teams. The gain comes from the formulation more than from the S4D layer: a
 re-implementation of the winning team's GRU, trained the same way, is better at about a
-thousand parameters (18.6\,\%) and close at 3,648 (14.7\,\%, one seed). We also find that
+thousand parameters (18.6\,\%) and slightly better at 3,648 (14.7\,\%). We also find that
 the ``no past $H$'' material's test segments all start at a zero crossing of $H$, and training
 on segments that do the same is necessary for that material. For unseen materials, a model
 pooled over the ten known ferrites transfers poorly zero-shot (63.2\,\%) but is a strong prior:
@@ -63,7 +62,7 @@ formulation used by the official baseline fails for small models, separating one
 early compounding and long-horizon accumulation for our models and fourteen re-scored teams;
 (iii) a whole-sequence formulation that removes the feedback path and halves the S4D's error at
 about a thousand parameters, and the finding that at matched size a state-injected GRU gains
-more from it; and (iv) the observation that one test material's segments all start at an
+more from it at both sizes we tested; and (iv) the observation that one test material's segments all start at an
 $H$ zero crossing, which a training sampler must reproduce.
 
 \section{Task, Data and Evaluation}
@@ -151,7 +150,7 @@ Model & Params & Sequence & Energy & Rank \\
 Whole-seq.\ S4D (ours) & 3,649 & \textbf{16.3 $\pm$ 0.5} & 3.7 $\pm$ 0.1 & 5 \\
 Whole-seq.\ S4D (ours) & 1,017 & 23.5 $\pm$ 0.3 & 5.1 $\pm$ 0.2 & 11 \\
 Whole-seq.\ S4D (ours) & 205 & 38.4 $\pm$ 3.2 & 10.1 $\pm$ 0.6 & 19 \\
-GRU-P re-impl., same recipe & 3,648 & 14.7 (1 seed) & 3.2 & 4 \\
+GRU-P re-impl., same recipe & 3,648 & 14.7 $\pm$ 0.1 & 3.4 $\pm$ 0.3 & 4 \\
 GRU-P re-impl., same recipe & 1,056 & 18.6 $\pm$ 0.4 & 4.9 $\pm$ 1.2 & 7 \\
 Step-by-step S4D (ours) & 1,001 & 50.8 $\pm$ 5.1 & 16.0 $\pm$ 0.8 & 24 \\
 Step-by-step S4D (ours) & 205 & 52.4 $\pm$ 3.3 & 19.6 $\pm$ 6.6 & 26 \\
@@ -212,7 +211,6 @@ bars min--max) and the 32 MC2 submissions, scored by the same scorer.}
 \end{figure}
 
 % Source: results/gru_seq/README.md, results/seq_AtoE/README.md addendum, RESEARCH_LOG 5.11.
-\pending{3,648-parameter GRU-P: one seed; seeds 2--3 running.}
 To separate the formulation from the layer, we re-implemented the Performance-Track winner's
 GRU-P \cite{rhino} in our harness and trained it with exactly the same segments, loss, budget,
 selection and split as the whole-sequence S4D. In GRU-P, $H$ is never an input: the output is
@@ -223,8 +221,9 @@ material--seed pairs ($-4.9$ points, $p=4\cdot10^{-4}$); only on Material~C is t
 ahead. It is also below SiegenPaderborn's own 325-parameter submission (20.4\,\%), so our recipe
 does not hold the GRU back. At about a thousand parameters, the large gain of the whole-sequence
 formulation is therefore not specific to the S4D layer; a state-injected recurrent model trained
-the same way is better. At 3,648 parameters the gap narrows to 1.1 points (14.7 vs.\ 16.3\,\%,
-GRU better on 3 of 5 materials, one GRU seed), which does not establish a difference. Giving the
+the same way is better. At 3,648 parameters the gap narrows to 1.7 points (14.7 $\pm$ 0.1 vs.\
+16.3 $\pm$ 0.5\,\%, GRU better on 11 of 15 pairs, $p=0.006$); it comes mostly from Material~D, and
+on B and C the two are level. Both families improve with size on every pair. Giving the
 S4D the GRU's handover, an output anchored to the last known $H$ with a learned decay, did not
 help ($-0.4$ points, better on 5 of 12 pairs), so the GRU's advantage at small size is not its
 handover alone.
@@ -332,20 +331,21 @@ Material~C sampler uses a property measured on that material's test ground truth
 uncertainty. The 205-parameter whole-sequence model is unstable on Material~C across seeds
 (58.5, 22.6 and 26.5\,\%). The comparison with SiegenPaderborn's 325-parameter GRU is across
 different training pipelines; our matched GRU-P re-implementation uses our pipeline, with three
-seeds at 1,056 parameters and one at 3,648 \pending{seeds 2--3}. The GRU trains on CPU and the S4D
+seeds at each size. We tested two matched sizes only. The GRU trains on CPU and the S4D
 on the laptop GPU, so their training times are not comparable. Compute was a laptop (Apple M3
 Pro); the 45 whole-sequence S4D runs took 7.7 hours of training.
 
 \section{Conclusion}
-\pending{final sentence on the 3,648-parameter comparison once GRU seeds 2--3 are in.}
 For transient hysteresis prediction with small models, how the model is trained matters more
 than which sequence layer it uses. Rolled out step by step on its own predictions, a small S4D
 compounds its errors through a near-unit feedback gain; trained and run on whole segments as it
 is scored, it reaches 23.5\,\% on the official MC2 test at 1,017 parameters, half the error, with
 stable seeds and an error that does not grow along the forecast, and 16.3\,\% at 3,649
 parameters. Under the same formulation, a re-implementation of the winning team's state-injected
-GRU is better at about a thousand parameters and close at about 3,600. Its small-size advantage
-is not its handover alone: giving the S4D the same anchor did not help. For new materials, a
+GRU is better at both sizes we tested, by 4.9 points at about a thousand parameters and by 1.7 at
+about 3,600, so the S4D layer is competitive and scales but is not the better sequence model
+here. The GRU's advantage is not its handover alone: giving the S4D the same anchor did not
+help. For new materials, a
 model pretrained on the known ones is not usable as is, but ten target sequences are enough to
 recover most of the accuracy of a model trained on all of them.
 

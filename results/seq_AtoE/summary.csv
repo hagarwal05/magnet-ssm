@@ -2,7 +2,7 @@ model,n_params,arch,n_seeds,seq,seq_std,seq_min,seq_max,energy,energy_std,source
 Hefei,6564.0000,,,9.1727,,,,1.5654,,leaderboard,1
 Fuzhou,63021.8000,,,12.4157,,,,1.9084,,leaderboard,2
 Southeast1,22196.6000,,,14.5092,,,,2.6879,,leaderboard,3
-gru_seq_l,3648.0000,gru_seq,1.0000,14.6619,,14.6619,14.6619,3.2394,,ours,4
+gru_seq_l,3648.0000,gru_seq,3.0000,14.6500,0.0566,14.5884,14.6996,3.3620,0.2571,ours,4
 s4d_seq_l,3649.0000,s4d_seq,3.0000,16.3103,0.4921,15.7429,16.6199,3.6624,0.1010,ours,5
 Eindhoven,81893.0000,,,17.7089,,,,2.3848,,leaderboard,6
 gru_seq_m,1056.0000,gru_seq,3.0000,18.5834,0.3622,18.1864,18.8960,4.9312,1.2097,ours,7

@@ -1,0 +1,42 @@
+{
+  "train_config": {
+    "size": "l",
+    "seed": 2,
+    "split_seed": 1,
+    "epochs": 200,
+    "segments_per_epoch": 8192,
+    "batch_size": 128,
+    "lr": 0.003,
+    "weight_decay": 0.0,
+    "grad_clip": 1.0,
+    "val_every": 5,
+    "val_segments": 500,
+    "h_input": "masked",
+    "arch": "gru_seq",
+    "anchor": false,
+    "device": "cpu"
+  },
+  "material": "D",
+  "best_epoch": 190,
+  "best_val_official": 10.866666648900749,
+  "warmups": [
+    100,
+    500,
+    900
+  ],
+  "zero_start": false,
+  "n_train_seqs": 8577,
+  "n_val_segments": 500,
+  "norm": {
+    "mean_B": 6.327293441111549e-07,
+    "std_B": 0.13331988579219392,
+    "mean_H": -0.042605866920585454,
+    "std_H": 49.09344234034065,
+    "mean_out": -0.042605866920585454,
+    "std_out": 49.09344234034065,
+    "mean_Scal": 6.327293441111549e-07,
+    "std_Scal": 0.13331988579219392,
+    "mean_T": 48.20566631689402,
+    "std_T": 18.38100008474262
+  }
+}
