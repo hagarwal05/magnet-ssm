@@ -70,24 +70,26 @@ def plot_error_vs_params(sweep: pd.DataFrame, out: Path, metric: str = "seq_rms_
                          leaderboard: Optional[pd.DataFrame] = None,
                          test_label: str = "our held-out split",
                          label_teams: Sequence[str] = ("Hefei", "SiegenPaderborn", "Gatech", "NTU2"),
-                         same_test_set: bool = False) -> None:
+                         same_test_set: bool = False, families: Optional[Sequence[str]] = None) -> None:
     """RQ1: error vs parameter count (log-log). With ``same_test_set=False`` the leaderboard
     points are context only and the subtitle says so; with True (scored on the official A-E
-    test with the official metric) they are directly comparable."""
+    test with the official metric) they are directly comparable. ``families`` picks and orders
+    our series; a scatter can carry at most three (the palette validates all-pairs for three)."""
     fig, ax = plt.subplots(figsize=(6.4, 5.4))
     if leaderboard is not None and len(leaderboard):
         lb = leaderboard[leaderboard["seq_err_p95_pct"] < 700]  # drop the 800 / 836 placeholders
         ax.scatter(lb["avg_params"], lb["seq_err_p95_pct"], s=26, color=MUTED, alpha=0.55,
                    linewidths=0, label="MC2 leaderboard (materials A–E)", zorder=2)
-        offsets = {"SiegenPaderborn": (-6, -11)}  # clear of our ~1k-param points
+        offsets = {"SiegenPaderborn": (0, -12, "center")}  # below its point, clear of ours
         for _, r in lb[lb["team"].isin(label_teams)].iterrows():
-            dx, dy = offsets.get(r["team"], (4, 3))
+            dx, dy, ha = offsets.get(r["team"], (4, 3, "left"))
             ax.annotate(r["team"], (r["avg_params"], r["seq_err_p95_pct"]), xytext=(dx, dy),
-                        textcoords="offset points", fontsize=7.5, color=MUTED,
-                        ha="right" if dx < 0 else "left")
-    families = [f for f in ("s4d_seq", "ssm", "official_lstm", "tutorial_lstm") if f in set(sweep["model"])]
-    names = {"s4d_seq": "Whole-sequence S4D (ours)", "ssm": "S4D, step-by-step (ours)",
-             "official_lstm": "Dual-LSTM 771 (retrained)", "tutorial_lstm": "Dual-LSTM 2,399 (retrained)"}
+                        textcoords="offset points", fontsize=7.5, color=MUTED, ha=ha)
+    order = families or ("s4d_seq", "gru_seq", "ssm", "official_lstm", "tutorial_lstm")
+    families = [f for f in order if f in set(sweep["model"])][:len(SERIES)]
+    names = {"s4d_seq": "Whole-sequence S4D (ours)", "gru_seq": "GRU-P re-implementation, same recipe",
+             "ssm": "S4D, step-by-step (ours)", "official_lstm": "Dual-LSTM 771 (retrained)",
+             "tutorial_lstm": "Dual-LSTM 2,399 (retrained)"}
     for k, fam in enumerate(families):
         d = sweep[sweep["model"] == fam].groupby("n_params", as_index=False)[metric].agg(["mean", "min", "max"])
         d = d.reset_index() if "n_params" not in d.columns else d
@@ -95,7 +97,7 @@ def plot_error_vs_params(sweep: pd.DataFrame, out: Path, metric: str = "seq_rms_
         ax.errorbar(d["n_params"], d["mean"], yerr=[d["mean"] - d["min"], d["max"] - d["mean"]],
                     fmt="o", ms=6, color=color, mec=SURFACE, mew=1.5, elinewidth=1, capsize=0,
                     label=f"{names.get(fam, fam)} — {test_label}", zorder=3)
-        if fam in ("ssm", "s4d_seq") and len(d) > 1:
+        if fam in ("ssm", "s4d_seq", "gru_seq") and len(d) > 1:
             front = d.sort_values("n_params")
             front = front[front["mean"] <= front["mean"].cummin()]
             ax.plot(front["n_params"], front["mean"], color=color, lw=1.5, zorder=3)

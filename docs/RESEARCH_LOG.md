@@ -501,6 +501,14 @@ Findings:
 - Compute: 4.1 h of training for 30 runs (small 2.4–6.5 min, medium 6.6–12 min per material).
   One medium run (seed 3, A) took 53 min while the Mac was busy; its result is in line.
 
+**Note added 2026-12-09: third size.** S4D-seq-l (d_model 16, 3 layers, state 16, 3,649 params),
+same recipe, 3 seeds (`scripts/runs/seq3_l.sh`): A 20.7, B 12.7, C 15.9, D 16.8, E 15.5; mean
+**16.31 ± 0.49 %** (seeds 15.74 / 16.62 / 16.57), energy 3.66 ± 0.10 %. Better than 1,017 params on
+15 / 15 pairs (−7.2 pts, p = 6e-5). Among the 32 teams this would place 4th, behind Hefei,
+Fuzhou and Southeast1 (6.6k–63k params) and ahead of SiegenPaderborn (325). Size curve
+38.4 → 23.5 → 16.3 % for 205 → 1,017 → 3,649 params, no sign of saturation. The matched GRU-P
+comparison is in 5.11. `results/seq_AtoE/README.md` addendum.
+
 ### 5.9 Ablation: held last-known-H input, 2026-12-08 **[result, 1 seed]**
 
 Change from 5.8: after the warm-up the H input channel holds the last known value instead of 0
@@ -582,7 +590,7 @@ Findings:
 - Caveats: k = 10 only; the fine-tune recipe was not tuned; the 10-sequence conditions keep
   final weights because 10 sequences leave nothing to validate on; no material identity input.
 
-### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[preliminary, 1 seed]**
+### 5.11 Size-matched GRU-P baseline in the whole-sequence harness, 2026-12-08 **[result, 3 seeds at ~1k; 1 seed at ~3.6k]**
 
 `src/models/gru_seq.py`: SiegenPaderborn-style GRU-P (LITERATURE_REVIEW §9 item 8). H is hidden
 unit 0, the warm-up is injected into that unit at every known step, inputs are B, ΔB, Δ²B and T,
@@ -621,7 +629,22 @@ Minutes per material: 29.8 / 31.9 / 33.3 / 36.7 / 38.6 (CPU, 2 threads, machine 
 - **Consequence for the claims** [inferred]: the 5.8 gain comes from the whole-sequence,
   no-feedback formulation, not from the S4D layer. At ~1k params a state-injected GRU trained the
   same way is better. The S4D keeps a compute advantage (one FFT pass) and scales (5.8 addendum).
-  The matched GRU at 3,648 params is running.
+
+**Update 2026-12-09, seeds 2–3 and the large GRU.** GRU-P 1,056, 3 seeds: 18.90 / 18.19 / 18.67,
+**18.58 ± 0.36 %** (energy 4.93 ± 1.21). Against S4D-seq-1,017 over 15 pairs: **−4.9 pts, better on
+13 / 15** (p = 4e-4). C is the exception (+0.3 pts, S4D slightly better). GRU-P large (hidden 32,
+3,648 params), seed 1: A 18.76, B 13.01, C 16.07, D 11.45, E 14.02, mean **14.66 %**, against
+S4D-seq-l 16.31 ± 0.49: −1.1 pts on 5 pairs, better on 3 / 5 (B and C go to the S4D), p = 0.38.
+GRU per-material minutes (CPU, shared): hidden 16 about 34–41, hidden 32 about 34–59.
+
+- At ~1k params the GRU-P advantage holds over 3 seeds [measured].
+- At ~3.6k params the gap narrows to about 1 pt and is not established (one GRU seed) [measured].
+  GRU-P large seeds 2–3 running from 2026-12-09.
+
+**Anchored-output S4D (`--anchor`, 1,018 params, 3 seeds, A/B/D/E), 2026-12-09:** the GRU's
+boundary mechanism given to the S4D. A/B/D/E means 25.13 / 23.61 / 24.97 vs 24.48 / 25.23 / 25.15
+without it: −0.4 pts, better on 5 / 12 pairs. **No effect** [measured]. The GRU's advantage at ~1k
+is not its handover alone (`results/seq_anchor/`).
 
 ## 6. Decisions log
 

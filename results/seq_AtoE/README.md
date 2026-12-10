@@ -86,3 +86,42 @@ sign flips). The pairs are not fully independent, so treat p as indicative.
   for the step model, because the S4D state has to carry the last known H across the
   boundary and is not fed it directly. The error then settles by about step 25. An ablation
   that feeds the held last-known H as an input is in `results/seq_hold/` (RESEARCH_LOG 5.9).
+
+## Addendum 2026-12-09: third size (3,649 params) and the GRU-P baseline
+
+Size l = d_model 16, 3 layers, state 16, **3,649 params**, exactly the recipe above, 3 seeds
+(`scripts/runs/seq3_l.sh`, 19:51 → 23:30, about 14 min per material on MPS). The GRU-P rows are
+the matched re-implementation of SiegenPaderborn's model in this harness (`results/gru_seq/`).
+`summary.csv` and the plot now include them. The plot shows three of our families: the palette
+validates for three series in a scatter, so the Dual-LSTM is left out of the figure but stays in
+`summary.csv`.
+
+| model | params | seeds 1 / 2 / 3 | **mean ± sd** | energy | rank / 40 |
+|---|---|---|---|---|---|
+| GRU-P (same recipe), large | 3,648 | 14.66 / – / – | 14.66 (1 seed) | 3.24 | 4 |
+| **Whole-seq. S4D, large** | 3,649 | 15.74 / 16.62 / 16.57 | **16.31 ± 0.49** | 3.66 ± 0.10 | 5 |
+| GRU-P (same recipe) | 1,056 | 18.90 / 18.19 / 18.67 | 18.58 ± 0.36 | 4.93 ± 1.21 | 7 |
+| Whole-seq. S4D | 1,017 | 23.19 / 23.68 / 23.61 | 23.49 ± 0.27 | 5.13 ± 0.19 | 11 |
+| Whole-seq. S4D | 205 | 41.84 / 35.54 / 37.78 | 38.39 ± 3.20 | 10.06 ± 0.58 | 19 |
+
+Rank among the 32 teams plus our eight model rows. Among the teams alone, 16.31 % would place
+4th, behind Hefei (9.17 %, 6,564 params), Fuzhou (12.42 %, 63,022) and Southeast1 (14.51 %,
+22,197), and ahead of Eindhoven (17.71 %, 81,893), Tsinghua (19.93 %, 2.18 M) and SiegenPaderborn
+(20.43 %, 325).
+
+Per material, large S4D (mean ± sd): A 20.7 ± 1.0, B 12.7 ± 0.4, C 15.9 ± 0.6, D 16.8 ± 0.8,
+E 15.5 ± 0.4.
+
+Paired (exact sign-flip, material–seed pairs):
+
+| comparison | difference | better on | p |
+|---|---|---|---|
+| S4D large − S4D 1,017 | −7.2 pts | 15 / 15 | 6e-5 |
+| S4D 1,017 − S4D 205 | −14.9 pts | 15 / 15 | 6e-5 |
+| GRU-P 1,056 − S4D 1,017 | −4.9 pts | 13 / 15 | 4e-4 |
+| GRU-P large − S4D large | −1.1 pts | 3 / 5 | 0.38 (1 GRU seed) |
+
+- **The size curve keeps going down:** 38.4 → 23.5 → 16.3 % for 205 → 1,017 → 3,649 params,
+  every step better on every pair. No sign of saturation yet.
+- **At ~1k params the GRU-P is better** (−4.9 pts, 13 / 15). **At ~3.6k the two are close** (−1.1
+  pts, the GRU better on 3 of 5 materials, one GRU seed). GRU seeds 2–3 at this size are running.

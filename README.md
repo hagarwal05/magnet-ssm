@@ -15,22 +15,24 @@ number is directly comparable to the 32-team leaderboard.
   target sequences it scores 32.1 %, against 50.8 % from scratch on the same 10 (better on
   15 / 15 material–seed pairs).
 
-## Current results (3 seeds, 2026-12-08)
+## Current results (3 seeds unless marked, 2026-12-09)
 
 Official A–E sequence error (p95 per warm-up block, averaged over blocks, then over A–E;
 lower is better). Seeds vary init and batch order on a fixed split.
 
-| model | params | sequence error (%) | energy error (%) | rank / 37 |
+| model | params | sequence error (%) | energy error (%) | rank / 40 |
 |---|---|---|---|---|
-| **Whole-sequence S4D medium (ours)** | 1,017 | **23.5 ± 0.3** | 5.1 ± 0.2 | **8** |
-| **Whole-sequence S4D small (ours)** | 205 | **38.4 ± 3.2** | 10.1 ± 0.6 | 16 |
-| S4D medium, step-by-step (ours, §5.5) | 1,001 | 50.8 ± 5.1 | 16.0 ± 0.8 | 21 |
-| S4D small, step-by-step (ours, §5.5) | 205 | 52.4 ± 3.3 | 19.6 ± 6.6 | 23 |
-| Dual-LSTM, official arch., retrained by us | 771 | 64.0 ± 5.9 | 14.9 ± 2.5 | 26 |
-| SiegenPaderborn (Performance Track winner) | 325 | 20.4 | 3.4 | 6 |
+| GRU-P re-implementation, same recipe | 3,648 | 14.7 (1 seed) | 3.2 | 4 |
+| **Whole-sequence S4D (ours)** | 3,649 | **16.3 ± 0.5** | 3.7 ± 0.1 | **5** |
+| GRU-P re-implementation, same recipe | 1,056 | 18.6 ± 0.4 | 4.9 ± 1.2 | 7 |
+| **Whole-sequence S4D (ours)** | 1,017 | **23.5 ± 0.3** | 5.1 ± 0.2 | 11 |
+| **Whole-sequence S4D (ours)** | 205 | 38.4 ± 3.2 | 10.1 ± 0.6 | 19 |
+| S4D medium, step-by-step (ours, §5.5) | 1,001 | 50.8 ± 5.1 | 16.0 ± 0.8 | 24 |
+| Dual-LSTM, official arch., retrained by us | 771 | 64.0 ± 5.9 | 14.9 ± 2.5 | 29 |
+| SiegenPaderborn (Performance Track winner) | 325 | 20.4 | 3.4 | 9 |
 | Hefei (lowest error) | 6,564 | 9.2 | 1.6 | 1 |
 
-Rank is among the 32 teams plus our five models. The **whole-sequence S4D**
+Rank is among the 32 teams plus our eight models. The **whole-sequence S4D**
 (`src/models/s4d_seq.py`) reads B over the whole 1,000-step segment and H only from the
 warm-up, and predicts every step in one pass. Nothing is fed back, so there is no rollout and
 no H noise. **Takeaways:**
@@ -38,17 +40,17 @@ no H noise. **Takeaways:**
 - **Removing the feedback path halves the error at ~1k parameters:** 50.8 → 23.5 %, better on
   15 / 15 material–seed pairs (exact sign-flip p = 0.0001). Energy error goes from 16.0 to
   5.1 %, and the seed spread drops from 5.1 to 0.3 pts.
-- **Rank 8 of 37**, between XJTU1 (22.5 %, 1.35 M params) and Sydney (24.6 %, 4,777). Under 10k
-  params only Hefei and SiegenPaderborn are ahead; SiegenPaderborn does it with 325 params.
 - **Model size now matters** (RQ1): the 1,017-param model beats the 205-param one on every
   pair (−14.9 pts). The step-by-step sizes were indistinguishable.
 - **Error no longer grows along the forecast** (+3.9 pts over 900 steps, against +38.4 for the
   step model). The remaining weak point is the first steps after the warm-up (step-1 error
   41 % vs 16 %).
-- **But the S4D layer is not what wins at this size** (1 seed, more running): the
-  winner-style GRU-P at 1,056 params, trained with exactly the same recipe, scores **18.9 %**
-  vs 23.2 % for the S4D on the same seed, better on every material (`results/gru_seq/`, §5.11).
-  It carries the last known H across the boundary (step-1 error 12.6 vs 39.2 %).
+- **Bigger keeps helping:** 205 → 1,017 → 3,649 params gives 38.4 → 23.5 → 16.3 %, every
+  step better on every material–seed pair. 16.3 % would place 4th among the 32 teams.
+- **But the S4D layer is not what wins at ~1k params:** a re-implementation of the winning
+  team's GRU-P, trained with exactly our recipe, scores 18.6 % at 1,056 params (better on 13 / 15
+  pairs). At ~3.6k params the two are close (14.7 vs 16.3 %, one GRU seed, more running).
+  Giving the S4D the GRU's anchored start did not help (`results/seq_anchor/`).
 - **Material C fix:** C's test segments all start at a zero crossing of H, unlike random
   training segments. Training C on such segments took the small model's seed 1 from 83.0 to
   58.5 %. The medium model scores 17.6 % on C.
@@ -90,10 +92,10 @@ Ranked and sourced in `docs/LITERATURE_REVIEW.md` §9.
 4. ~~**RQ2**~~ **done, 3 seeds** (`results/rq2_seq/`, §5.10): zero-shot 63.2 %; fine-tune on 10
    target sequences 32.1 % vs 50.8 % from scratch on the same 10; fine-tune on all target data
    24.3 % vs 23.5 % in-domain (no gain).
-5. **Size-matched GRU-P baseline** (§9 item 8): seed 1 done (`results/gru_seq/`, §5.11),
-   18.9 % at 1,056 params, ahead of the S4D at 1,017. Seeds 2–3 and a 3,648-param GRU running.
-6. **Third S4D size** (3,649 params): seed 1 at 15.7 %, seeds 2–3 running (`results/seq_AtoE/`).
-7. **An S4D with an explicit anchor at the boundary**, the GRU-P's mechanism (not started).
+5. ~~Size-matched GRU-P baseline~~ **done at ~1k, 3 seeds** (`results/gru_seq/`, §5.11): 18.6 %
+   vs 23.5 % for the S4D. At ~3.6k: one seed (14.7 vs 16.3 %), seeds 2–3 running.
+6. ~~Third S4D size~~ **done** (3,649 params, 16.3 ± 0.5 %, `results/seq_AtoE/`).
+7. ~~S4D with the GRU's anchored start~~ **done, no effect** (`results/seq_anchor/`, §5.11).
 
 ## Documentation map
 
