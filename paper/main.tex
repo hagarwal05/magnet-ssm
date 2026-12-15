@@ -143,6 +143,7 @@ such.
 \caption{Official A--E sequence and energy error (95th percentile, \%, mean over A--E), mean
 $\pm$ s.d.\ over three seeds unless marked. Rank among the 32 MC2 teams and our eight models.}
 \label{tab:main}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrccr@{}}
 \toprule
 Model & Params & Sequence & Energy & Rank \\
@@ -164,13 +165,14 @@ XJTU1 & 1.35\,M & 22.5 & 3.6 & 10 \\
 Cambridge & 1,182 & 37.0 & 9.2 & 18 \\
 Georgia Tech \cite{gatech} & 83 & 38.8 & 8.0 & 20 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \begin{table}[t]
 \centering
 \caption{Per-material sequence error (\%, mean over three seeds).}
 \label{tab:mat}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
 Model (params) & A & B & C & D & E \\
@@ -182,7 +184,7 @@ GRU-P re-impl.\ (1,056) & 24.2 & 16.9 & 17.9 & 15.9 & 18.0 \\
 Step-by-step S4D (1,001) & 99.0 & 31.6 & 47.2 & 30.6 & 45.7 \\
 Step-by-step S4D (205) & 91.6 & 24.4 & 57.3 & 35.6 & 53.3 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 Table~\ref{tab:main} gives the official scores and Fig.~\ref{fig:size} places them on the
@@ -297,7 +299,7 @@ both 10-sequence conditions keep their final weights. Each seed draws its own 10
 \caption{Transfer from the ten known materials to A--E: official sequence error (\%), mean over
 three seeds; last column mean $\pm$ s.d.\ over seeds of the A--E mean.}
 \label{tab:rq2}
-\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 Condition & A & B & C & D & E & Mean \\
@@ -308,7 +310,7 @@ Fine-tune, 10 seq. & 42.4 & 19.6 & 31.8 & 34.1 & 32.5 & 32.1 $\pm$ 1.4 \\
 Fine-tune, all & 32.7 & 17.9 & 18.6 & 27.7 & 24.4 & 24.3 $\pm$ 0.6 \\
 In-domain (Table~\ref{tab:mat}) & 32.0 & 19.2 & 17.6 & 25.4 & 23.2 & 23.5 $\pm$ 0.3 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 Zero-shot transfer is poor (63.2\,\%), worse than training from scratch on only 10 target
