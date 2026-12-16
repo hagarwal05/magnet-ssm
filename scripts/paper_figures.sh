@@ -1,8 +1,6 @@
 #!/bin/zsh
-# Copy the paper's figures from results/ into paper/figures/, so paper/ is self-contained
-# (upload the folder to Overleaf, or compile locally). Re-run after regenerating a figure.
+# Regenerate the paper's figures in paper/figures/ (journal style, one column wide) from the
+# committed results/ files, then package paper/ for Overleaf as ~/Desktop/CMSC798_paper_overleaf.zip.
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p paper/figures
-cp results/seq_AtoE/error_vs_params.pdf paper/figures/error_vs_params.pdf
-cp results/drift/forecast_windows.pdf paper/figures/forecast_windows.pdf
-ls -la paper/figures
+~/.venvs/magnet-ssm/bin/python scripts/analysis/paper_figures.py || exit 1
+cd paper && rm -f ~/Desktop/CMSC798_paper_overleaf.zip && zip -qr ~/Desktop/CMSC798_paper_overleaf.zip main.tex figures/*.pdf && unzip -l ~/Desktop/CMSC798_paper_overleaf.zip

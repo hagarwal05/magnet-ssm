@@ -187,7 +187,8 @@ results/
   final_AtoE/ final_AtoE_hnoise/ sweep_noise/   earlier stages (§5.2–5.4)
   reference/           leaderboard tables (transcribed and from Result_Final.xlsx)
 docs/                  research log, literature review, reference audit
-paper/main.tex         IEEEtran draft, structure only
+paper/                 IEEE Transactions manuscript (main.tex, IEEEtran journal class) + figures/;
+                       scripts/paper_figures.sh rebuilds the figures and the Overleaf zip
 ```
 
 ## Common commands

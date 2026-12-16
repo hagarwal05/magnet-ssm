@@ -1,0 +1,9 @@
+arch,model,n_params,seq_mean,seq_min,seq_max
+gru_seq,gru_seq_l,3648,14.65,14.59,14.7
+gru_seq,gru_seq_m,1056,18.58,18.19,18.9
+official_lstm,official_lstm_hn0.1_ms32,771,63.98,57.75,69.43
+s4d_seq,s4d_seq_l,3649,16.31,15.74,16.62
+s4d_seq,s4d_seq_m,1017,23.49,23.19,23.68
+s4d_seq,s4d_seq_s,205,38.39,35.54,41.84
+ssm,ssm_m_hn0.1_ms32,1001,50.81,46.84,56.6
+ssm,ssm_s_hn0.1_ms32,205,52.43,48.79,55.25

@@ -158,6 +158,32 @@ def plot_forecast_windows(windows: pd.DataFrame, out: Path, ours: dict, teams: S
     _save(fig, out)
 
 
+
+def plot_waveform_examples(examples: list, out: Path) -> None:
+    """Measured vs predicted H for a few test segments, one panel each. ``examples``: dicts with
+    ``title``, ``H`` (measured, full segment), ``w`` (warm-up length) and ``preds`` (label -> H)."""
+    fig, axes = plt.subplots(len(examples), 1, figsize=(6.4, 1.9 * len(examples) + 0.9), sharex=True)
+    axes = np.atleast_1d(axes)
+    t = np.arange(len(examples[0]["H"]))
+    for ax, ex in zip(axes, examples):
+        ax.axvspan(0, ex["w"], color=GRID, alpha=0.6, lw=0, zorder=0)
+        ax.plot(t, ex["H"], color=INK, lw=1.6, label="Measured", zorder=3)
+        for k, (label, h) in enumerate(ex["preds"].items()):
+            ax.plot(t[ex["w"]:], h[ex["w"]:], color=SERIES[k % len(SERIES)], lw=1.4,
+                    ls="--" if k else "-", label=label, zorder=4)
+        _style(ax, ex["title"])
+        ax.title.set_fontsize(9)
+        ax.set_ylabel("H [A/m]")
+    axes[-1].set_xlabel("Step (62.5 ns per step); shaded: known warm-up")
+    _legend(axes[0], loc="upper left", bbox_to_anchor=(0, -0.05 - 1.25 * len(examples)), ncol=3)
+    handles, labels = axes[0].get_legend_handles_labels()
+    axes[0].get_legend().remove()
+    fig.legend(handles, labels, loc="lower left", ncol=3, frameon=False, fontsize=8.5, labelcolor=INK_2,
+               bbox_to_anchor=(0.08, 0.0))
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out.with_suffix(".png"), dpi=200); fig.savefig(out.with_suffix(".pdf")); plt.close(fig)
+
 def plot_error_histogram(per_seq: pd.DataFrame, out: Path, column: str = "seq_nrmse",
                          title: str = "Sequence error distribution") -> None:
     """The official histogram (ratio of sequences per bin) with mean and 95th percentile."""
