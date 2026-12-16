@@ -34,7 +34,9 @@ TEAMS = ("Hefei", "Fuzhou", "Southeast1", "Eindhoven", "Bristol", "SiegenPaderbo
 # label -> (experiment folder under --runs-root, model folder); seeds3 = section 5.5, seq_AtoE = 5.8
 OURS = {"S4D-205": ("seeds3", "ssm_s_hn0.1_ms32"), "S4D-1001": ("seeds3", "ssm_m_hn0.1_ms32"),
         "LSTM-771": ("seeds3", "official_lstm_hn0.1_ms32"),
-        "SeqS4D-205": ("seq_AtoE", "s4d_seq_s"), "SeqS4D-1017": ("seq_AtoE", "s4d_seq_m")}
+        "SeqS4D-205": ("seq_AtoE", "s4d_seq_s"), "SeqS4D-1017": ("seq_AtoE", "s4d_seq_m"),
+        "SeqS4D-3649": ("seq_AtoE", "s4d_seq_l"), "GRU-P-1056": ("gru_seq", "gru_seq_m"),
+        "GRU-P-3648": ("gru_seq", "gru_seq_l")}
 WINDOWS = [(100 * k, 100 * (k + 1)) for k in range(9)]           # steps after the boundary
 EARLY = [(0, 1), (0, 10), (10, 25), (25, 50), (50, 100), (800, 900)]
 
