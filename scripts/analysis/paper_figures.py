@@ -4,7 +4,8 @@ each figure's data table is written next to it as CSV. Run from the repo root:
 
     python scripts/analysis/paper_figures.py
 
-Writes paper/figures/{fig_size,fig_forecast,fig_waveforms}.pdf and .csv. Palette: the first
+Writes paper/figures/{fig_size,fig_forecast,fig_waveforms}.pdf and .csv. Axis labels follow the
+MC2 TPEL template: words, with units in parentheses. Palette: the first
 three categorical slots of the validated reference palette (all-pairs CVD dE 9.2, normal-vision
 dE 24.0); every series is also distinguished by marker or dash, and every figure is
 direct-labelled or has a legend, so identity never rests on color alone.
@@ -83,8 +84,8 @@ def fig_size():
     ax.yaxis.set_major_locator(FixedLocator([10, 20, 50, 100, 200]))
     ax.yaxis.set_major_formatter(ScalarFormatter())
     ax.yaxis.set_minor_formatter(NullFormatter())
-    ax.set_xlabel("Trainable parameters per material")
-    ax.set_ylabel("Sequence error, p95 (%)")
+    ax.set_xlabel("Number of parameters per material")
+    ax.set_ylabel("Sequence error (%)")
     _grid(ax)
     ax.legend(loc="lower left", frameon=False, ncol=2, handlelength=1.6, columnspacing=1.0,
               bbox_to_anchor=(0, 1.0), borderaxespad=0.1)
@@ -119,8 +120,8 @@ def fig_forecast():
     ax.yaxis.set_major_formatter(ScalarFormatter())
     ax.yaxis.set_minor_formatter(NullFormatter())
     ax.set_xlim(0, 1000)
-    ax.set_xlabel("Steps after the warm-up (window centre)")
-    ax.set_ylabel("Window error, p95 (%)")
+    ax.set_xlabel("Steps after the warm-up")
+    ax.set_ylabel("Window error (%)")
     _grid(ax)
     ax.legend(loc="upper left", frameon=False, ncol=2, handlelength=2.2, columnspacing=1.0,
               bbox_to_anchor=(0, 1.22), borderaxespad=0)
@@ -139,11 +140,11 @@ def fig_waveforms():
         p = g[g.step >= 100]
         ax.plot(p.step, p.H_s4d, color=BLUE, lw=0.9, label="Whole-sequence S4D, 3,649", zorder=3)
         ax.plot(p.step, p.H_gru, color=ORANGE, lw=0.9, ls="--", label="GRU-P, 3,648", zorder=4)
-        ax.set_ylabel(f"{names[L]}\n$H$ (A/m)")
+        ax.set_ylabel(f"{names[L]}\nField strength (A/m)")
         _grid(ax)
     axes[0].legend(loc="lower left", frameon=False, ncol=3, bbox_to_anchor=(0, 1.0), borderaxespad=0.1,
                    handlelength=1.8, columnspacing=0.9)
-    axes[-1].set_xlabel("Step (62.5 ns per step); shaded: known warm-up")
+    axes[-1].set_xlabel("Time step (62.5 ns each)")
     axes[-1].set_xlim(0, 1000)
     fig.align_ylabels(axes)
     fig.subplots_adjust(hspace=0.12)
