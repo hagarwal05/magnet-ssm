@@ -46,14 +46,14 @@ Park, MD 20742 USA (e-mail: hagarwa2@umd.edu).}%
 \begin{abstract}
 MagNet Challenge 2 asked 32 teams to predict how a ferrite core responds to a changing magnetic
 input, given a short piece of the real response, and ranked them by the error on roughly their
-worst 5\% of test sequences from five unseen materials. We tested how well a small state-space
+worst 5\% of test sequences from five unseen materials. I tested how well a small state-space
 model (S4D) does on this task, scored the same way as the leaderboard. Trained like the official
-baseline, one step at a time while feeding its own guesses back in, our S4D had 50.8\% error at
+baseline, one step at a time while feeding its own guesses back in, my S4D had 50.8\% error at
 1,001 parameters, because small mistakes kept building on each other. Training and predicting on
 whole 1,000-step sequences instead cut the error in half to 23.5\%, and making the model bigger
 kept helping, down to 16.3\% at 3,649 parameters, which would have placed 4th of 32 teams.
-However, our re-implementation of the winning team's GRU model, trained the same way, did better
-at both sizes, so most of the gain came from how we trained and not from the S4D itself. For new
+However, my re-implementation of the winning team's GRU model, trained the same way, did better
+at both sizes, so most of the gain came from how I trained and not from the S4D itself. For new
 materials, a model pretrained on ten known materials did poorly on its own (63.2\%), but
 fine-tuning it on 10 sequences got it to 32.1\%, compared to 50.8\% from scratch.
 \end{abstract}
@@ -89,27 +89,27 @@ State-space models (SSMs) like S4 and its simpler diagonal version S4D \cite{s4,
 a good fit for this problem. Their linear parts are basically the same kind of first-order
 circuit models that are already used to describe magnetic materials, they don't need many
 parameters, and they can process a whole sequence in parallel instead of one step at a time. As
-far as we know, none of the MC2 teams used one. So we asked two questions:
+far as I know, none of the MC2 teams used one. So I asked two questions:
 \begin{itemize}
 \item \textbf{RQ1:} How accurate can a small S4D be, from a few hundred to a few thousand
 parameters?
 \item \textbf{RQ2:} How well does it work on materials it was not trained on?
 \end{itemize}
 
-For RQ1, we found that how the model is trained mattered a lot more than the model itself. Our
+For RQ1, I found that how the model is trained mattered a lot more than the model itself. My
 main contributions are:
 \begin{enumerate}
-\item We figured out, on the official test set, why the step-by-step setup of the official
+\item I figured out, on the official test set, why the step-by-step setup of the official
 baseline fails for small models: the model passes almost all of its own past error forward, so
-mistakes snowball. We show this by tracking the error along each forecast for our models and for
+mistakes snowball. I show this by tracking the error along each forecast for my models and for
 14 of the competition teams.
-\item We trained the model on whole sequences instead, with no predictions fed back in. This cut
+\item I trained the model on whole sequences instead, with no predictions fed back in. This cut
 the S4D's error in half at about 1,000 parameters, and made bigger models actually do better.
-\item We ran fair comparisons on the official test, using a scoring script that matches the
+\item I ran fair comparisons on the official test, using a scoring script that matches the
 organizers' published scores, three random seeds, and paired tests. This includes a
-re-implementation of the winning team's gated recurrent unit (GRU), trained exactly like our S4D,
-which did better at both sizes we tested.
-\item We tested transfer to new materials using the challenge's own setup, and found that the
+re-implementation of the winning team's gated recurrent unit (GRU), trained exactly like my S4D,
+which did better at both sizes I tested.
+\item I tested transfer to new materials using the challenge's own setup, and found that the
 test segments for one material all start at a zero crossing of $H$, which the training data has
 to match.
 \end{enumerate}
@@ -131,8 +131,8 @@ hidden units \emph{is} the $H$ prediction, and the known $H$ is written into tha
 warm-up (20.4\%) \cite{rhino}. Other teams used physics-based structures, like an 83-parameter
 mechanical analogy \cite{gatech} and a hybrid neural operator \cite{pihno}. After the challenge,
 a 32-parameter equivalent circuit reported 19.4\% \cite{k26}. Neural operators have also been
-used for slower, quasi-static hysteresis \cite{chandrano}. Our work is most closely related to the
-winning GRU, which we re-implement as a baseline.
+used for slower, quasi-static hysteresis \cite{chandrano}. My work is most closely related to the
+winning GRU, which I re-implement as a baseline.
 
 \subsection{Sequence Models and Exposure Bias}
 S4 introduced structured state-space layers that can run either like a recurrent network or like
@@ -156,15 +156,15 @@ $w$ is 100, 500, or 900 steps, split evenly. Material~C (``no past $H$'') only g
 \cite{mc2webinar6}.
 
 \subsection{Data}
-We used the MagNetX database \cite{magnetxdb}. For each material, it has measured sequences
+I used the MagNetX database \cite{magnetxdb}. For each material, it has measured sequences
 between 2,016 and 32,016 steps long, across seven frequency ranges and three temperatures. This
 includes the ten known ferrites, training data for the five test materials A--E (3C92, 3C95,
 FEC007, FEC014, and T37), and the official A--E test segments with their true values
 (Table~\ref{tab:data}). One should note that Material~A only has 105 training sequences, which
-makes it much harder than the others. We split all of the data by sequence (90\% training and
+makes it much harder than the others. I split all of the data by sequence (90\% training and
 10\% validation, with a fixed random seed and split evenly across frequency ranges), so none of
 the test segments show up in the training data. The organizers also released ``pretest'' sets,
-but we found these were cut from the training sequences, so we did not use them for testing.
+but I found these were cut from the training sequences, so I did not use them for testing.
 
 \begin{table}[!t]
 % Source: data/packed/manifest.json, data/Evaluation Tools (A-E ground truth).
@@ -198,29 +198,29 @@ e_i=\frac{\sqrt{\frac{1}{|\mathcal{P}_i|}\sum_{t\in\mathcal{P}_i}(\hat H_{i,t}-H
 The energy error is the error in the energy $\int H\,dB$ over the predicted part, divided by the
 measured core loss of the whole excitation. For each material, the organizers take the 95th
 percentile of $|e_i|$ within each warm-up group (100, 500, and 900 steps) and average the groups,
-and the final score is the average over A--E \cite{mc2eval}. We wrote our own scoring script and
+and the final score is the average over A--E \cite{mc2eval}. I wrote my own scoring script and
 checked that it gives the exact same per-material scores the organizers published for four teams,
 down to four decimal places (for example, Hefei's 9.1727\% sequence and 1.5654\% energy error).
-This means all of our numbers can be compared directly to the leaderboard.
+This means all of my numbers can be compared directly to the leaderboard.
 
 \section{Baselines}
-We compared our models against our own versions of the official setup, a re-implementation of the
+I compared my models against my own versions of the official setup, a re-implementation of the
 winning team's model, and the actual competition results:
 \begin{itemize}
 \item \textbf{Dual-LSTM (official baseline):} the organizers' 771-parameter model, which uses two
 small LSTMs to read the past 80 steps of $B$ and $H$ and predicts the next $H$ \cite{mc2repo}.
-The published weights don't come with the file needed to normalize the data, so we retrained it
-ourselves with the same recipe as our step-by-step S4D.
-\item \textbf{GRU-P (winning team's model):} our re-implementation of the Performance-Track
-winner's model \cite{rhino}, trained exactly the same way as our whole-sequence S4D
-(Section~\ref{sec:grup}). We use this to test whether our gains come from the S4D itself or from
-the way we train it.
+The published weights don't come with the file needed to normalize the data, so I retrained it
+myself with the same recipe as my step-by-step S4D.
+\item \textbf{GRU-P (winning team's model):} my re-implementation of the Performance-Track
+winner's model \cite{rhino}, trained exactly the same way as my whole-sequence S4D
+(Section~\ref{sec:grup}). I use this to test whether my gains come from the S4D itself or from
+the way I train it.
 \item \textbf{MC2 leaderboard:} the official scores of all 32 teams, taken from the organizers'
-results. We also re-scored 14 of the teams' submitted predictions ourselves for the forecast
+results. I also re-scored 14 of the teams' submitted predictions myself for the forecast
 analysis in Section~\ref{sec:why}.
 \end{itemize}
 
-\section{Our Approach}
+\section{My Approach}
 % Sources: docs/RESEARCH_LOG.md sections 4.2-4.3; src/models/ssm.py, s4d_seq.py, gru_seq.py.
 \subsection{S4D Layer}
 An S4D layer treats each channel as a simple linear system with $N/2$ complex modes, written in
@@ -233,23 +233,23 @@ K_\ell=2\,\mathrm{Re}\sum_{n=1}^{N/2}\tilde c_n\,e^{\ell\Delta A_n},\qquad
 \label{eq:kernel}
 \end{equation}
 The $A_n$ start at $-\tfrac12+i\pi n$ (the S4D-Lin initialization), and their real part is kept
-negative so the model stays stable \cite{s4d,s4repo}. We implemented this with real numbers
+negative so the model stays stable \cite{s4d,s4repo}. I implemented this with real numbers
 instead of complex numbers so that it runs on a laptop GPU. Each block is a LayerNorm, the S4D
 convolution, a GELU activation, and a gated linear unit, with a residual connection around it.
-We tried three sizes (width, layers, state size): $(4,1,8)$, $(8,2,16)$, and $(16,3,16)$.
+I tried three sizes (width, layers, state size): $(4,1,8)$, $(8,2,16)$, and $(16,3,16)$.
 
 \subsection{Step-by-Step Setup}
-First, we followed the official baseline \cite{mc2repo}: the model looks at the past 80 steps of
+First, I followed the official baseline \cite{mc2repo}: the model looks at the past 80 steps of
 $B$ and $H$, plus the next $B$ and $T$, and predicts the next $H$. At test time, each prediction
-gets fed back in as the newest $H$, for up to 900 steps. We trained S4D models with 205 and 1,001
-parameters this way. Training happens in two stages. First we train the model to predict just the
+gets fed back in as the newest $H$, for up to 900 steps. I trained S4D models with 205 and 1,001
+parameters this way. Training happens in two stages. First I train the model to predict just the
 next step, with some random noise ($\sigma=0.1$) added to the past $H$ so it gets used to
-imperfect inputs. Then we train on 32-step rollouts, where the model has to run on its own
-predictions and we backpropagate through the whole rollout \cite{ribeiro2018}. We kept the
+imperfect inputs. Then I train on 32-step rollouts, where the model has to run on its own
+predictions and I backpropagate through the whole rollout \cite{ribeiro2018}. I kept the
 checkpoint that did best on validation rollouts.
 
 \subsection{Whole-Sequence Setup}
-Our main approach reads a whole 1,000-step segment at once. At each step $t$, the input is
+My main approach reads a whole 1,000-step segment at once. At each step $t$, the input is
 \begin{equation}
 u_t=\bigl[B_t,\;\Delta B_t,\;\Delta^2B_t,\;m_tH_t,\;m_t,\;T\bigr],\qquad m_t=\mathbb{1}[t\le w],
 \label{eq:input}
@@ -259,42 +259,41 @@ and $\Delta B_t$ and $\Delta^2B_t$ are the first and second differences of $B$. 
 normalized first. Since the S4D is causal, the prediction at step $t$ only uses $B$ up to step
 $t$, and only uses $H$ from the warm-up. A small tanh network then turns the features at each
 step into the prediction $\hat H_t$. No predictions are ever fed back in, so the model does the
-exact same thing during training and testing. For training, we pick random 1,000-step segments
+exact same thing during training and testing. For training, I pick random 1,000-step segments
 and give each one a warm-up length taken from the test set's own values. The loss is the official
 sequence error squared, $\frac{1}{n}\sum_i e_i^2$, computed only on the predicted part.
 
-We compute the convolution with an FFT, and set the starting time scales $\Delta$ between
-$10^{-3}$ and $10^{-1}$, which covers patterns from about 20 to 2,000 steps long. We trained with
+I compute the convolution with an FFT, and set the starting time scales $\Delta$ between
+$10^{-3}$ and $10^{-1}$, which covers patterns from about 20 to 2,000 steps long. I trained with
 AdamW (learning rate $3\times10^{-3}$ with cosine decay) for 200 epochs of 8,192 segments, in
 batches of 128, and kept the checkpoint with the best official score on 500 validation segments.
-Like in the challenge, we trained a separate model for each material.
+Like in the challenge, I trained a separate model for each material.
 
 \subsection{GRU-P Baseline}
 \label{sec:grup}
-To check whether our gains came from the S4D or from the training setup, we re-implemented the
-winning team's GRU-P model \cite{rhino} in our code and trained it with the exact same segments,
+To check whether my gains came from the S4D or from the training setup, I re-implemented the
+winning team's GRU-P model \cite{rhino} in my code and trained it with the exact same segments,
 loss, epochs, checkpoint selection, and data split. GRU-P never takes $H$ as an input. Instead,
 one of its hidden units is the $H$ prediction, multiplied by a fixed scale $s$ (the largest $|H|$
 in the training data), since a GRU's hidden state can't go above 1. During the warm-up, the known
-$H_t/s$ is written into that unit at every step, and after the warm-up the model runs freely. Our
-first version left out this scale and could not predict any $H$ bigger than one standard
-deviation, so we fixed it before running the comparison. We used 16 and 32 hidden units, which
-gives 1,056 and 3,648 parameters, close to our S4D sizes of 1,017 and 3,649.
+$H_t/s$ is written into that unit at every step, and after the warm-up the model runs freely. My first version left out this scale and could not predict any $H$ bigger than one standard
+deviation, so I fixed it before running the comparison. I used 16 and 32 hidden units, which
+gives 1,056 and 3,648 parameters, close to my S4D sizes of 1,017 and 3,649.
 
 \subsection{Material C Sampler}
 \label{sec:c}
-We noticed that every Material~C test segment starts right at a zero crossing of $H$
+I noticed that every Material~C test segment starts right at a zero crossing of $H$
 ($|H_1|\le0.21$\,A/m), and that the input gets about 2.6 times bigger over the segment. Random
 training segments don't look like this at all: the typical $|H_1|/\max|H|$ is 0.39, and the input
 only grows by about 1.4 times. Segments that start at a zero crossing of $H$ do match (0.002 and
-2.7 times). So for Material~C, we only pick training and validation segments that start at a
-zero crossing of $H$, and set the known $H_1$ to 0, just like the test. We found this by looking
+2.7 times). So for Material~C, I only pick training and validation segments that start at a
+zero crossing of $H$, and set the known $H_1$ to 0, just like the test. I found this by looking
 at the true values in the test data. It matches how the organizers described this material, but
-since it changed how we trained, we want to be upfront about it.
+since it changed how I trained, I want to be upfront about it.
 % Source: docs/RESEARCH_LOG.md 5.8.
 
 \subsection{Implementation}
-We wrote all code in Python, using PyTorch for the models and NumPy and pandas for handling the
+I wrote all code in Python, using PyTorch for the models and NumPy and pandas for handling the
 data. All experiments were run on an Apple M3 Pro laptop, using its GPU for the S4D models and its
 CPU for the GRU models, since the GRU has to go one step at a time and that ran faster on the CPU.
 The 45 whole-sequence S4D runs took 7.7 hours of training in total. All code, trained models, and
@@ -304,11 +303,11 @@ predictions are in a public repository: \url{https://github.com/hagarwal05/magne
 \subsection{Accuracy vs. Model Size (RQ1)}
 % Source: results/seq_AtoE/README.md and summary.csv, results/gru_seq/README.md,
 % results/seeds3/README.md, scripts/analysis/rq1_summary.py.
-Table~\ref{tab:main} shows the official scores for all of our models next to some of the
+Table~\ref{tab:main} shows the official scores for all of my models next to some of the
 competition teams, Table~\ref{tab:mat} breaks them down by material, and Fig.~\ref{fig:size}
-shows where they land among all 32 teams. All of our numbers are averages over three random
+shows where they land among all 32 teams. All of my numbers are averages over three random
 seeds, which change the starting weights and the order of the training batches (the data split
-stays the same). To compare two models, we use an exact sign-flip test over the 15
+stays the same). To compare two models, I use an exact sign-flip test over the 15
 material--seed pairs. These pairs are not completely independent, so the $p$-values should be
 taken as a rough guide.
 
@@ -341,8 +340,8 @@ Setup & Model & Params & Seq.\ (\%) & Energy (\%) & Rank \\
 \bottomrule
 \end{tabular}}
 \tablenote{This table shows the official sequence and energy error (95th percentile, averaged over
-A--E) for our models and some of the MC2 teams. For our models, the numbers are the mean $\pm$
-standard deviation over three seeds. Rank is out of the 32 teams plus our eight models.}
+A--E) for my models and some of the MC2 teams. For my models, the numbers are the mean $\pm$
+standard deviation over three seeds. Rank is out of the 32 teams plus my eight models.}
 \end{table}
 
 \begin{table}[!t]
@@ -369,12 +368,12 @@ over three seeds.}
 \centering
 \includegraphics[width=\columnwidth]{fig_size.pdf}
 \caption{This figure shows the official A--E sequence error against the number of parameters per
-material. Our models are in color (seed means, with bars from the lowest to the highest seed), and
+material. My models are in color (seed means, with bars from the lowest to the highest seed), and
 the 32 MC2 teams are in gray. All points use the same scoring.}
 \label{fig:size}
 \end{figure}
 
-With the step-by-step setup, our 205-parameter S4D did beat the official dual-LSTM while using
+With the step-by-step setup, my 205-parameter S4D did beat the official dual-LSTM while using
 about a quarter of the parameters (11.6 points better, on 14 of 15 pairs, $p=0.001$). However, the
 two S4D sizes did about the same ($-1.6$ points, $p=0.61$), and both ranked only around 25th in
 Table~\ref{tab:main}. Switching to whole sequences changed this a lot. At 1,017 parameters, the
@@ -383,7 +382,7 @@ $p=6\times10^{-5}$). The energy error also dropped from 16.0\% to 5.1\%, and the
 seeds went from 5.1 points to just 0.3. Bigger models now actually helped: the error went from
 38.4\% to 23.5\% to 16.3\% for 205, 1,017, and 3,649 parameters, with each step better on all 15
 pairs ($p=6\times10^{-5}$), and it doesn't look like it has leveled off yet. At 3,649 parameters,
-our S4D would have placed 4th out of the 32 teams, behind three teams with 6,564 to 63,022
+my S4D would have placed 4th out of the 32 teams, behind three teams with 6,564 to 63,022
 parameters and ahead of SiegenPaderborn's 325-parameter GRU (20.4\%). The biggest gain was on
 Material~A, which has very little training data (99.0\% down to 32.0\% at around 1,000
 parameters). This shows that the step-by-step models were mostly failing there because of the
@@ -394,17 +393,17 @@ However, the GRU-P baseline trained the exact same way did better at both sizes:
 $p=4\times10^{-4}$), and 14.7\% vs.\ 16.3\% at around 3,600 parameters ($-1.7$ points, 11 of 15
 pairs, $p=0.006$). The gap does get smaller as the models get bigger, and at the larger size most
 of it comes from Material~D ($-5.1$ points), while B and C are about even. Both models got better
-with size on every pair. At 1,056 parameters, our GRU-P also did better than the winning team's own
-submission, so our training recipe isn't what is holding it back. Because of this, we concluded
+with size on every pair. At 1,056 parameters, my GRU-P also did better than the winning team's own
+submission, so my training recipe isn't what is holding it back. Because of this, I concluded
 that the big improvement from whole-sequence training is not something special about the S4D, and
 that with this setup, a GRU that writes the known $H$ into its state is the better model at the
-sizes we tested. Fig.~\ref{fig:wave} shows some example predictions.
+sizes I tested. Fig.~\ref{fig:wave} shows some example predictions.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{fig_waveforms.pdf}
 \caption{This figure shows the measured and predicted $H$ for one test segment each from
-Materials B, D, and E, each with a 100-step warm-up (shaded). We picked the segment where our
+Materials B, D, and E, each with a 100-step warm-up (shaded). I picked the segment where my
 3,649-parameter S4D had its median error (seed 1): 5.2\%, 6.7\%, and 6.6\%. GRU-P got 5.1\%,
 4.8\%, and 1.8\% on the same segments.}
 \label{fig:wave}
@@ -415,8 +414,8 @@ Materials B, D, and E, each with a 100-step warm-up (shaded). We picked the segm
 % Sources: results/drift/README.md, results/diagnostics/README.md, RESEARCH_LOG 5.6-5.9.
 The official score is grouped by warm-up length, and since the 100, 500, and 900-step groups are
 completely different sequences, the score alone can't show how the error changes as one forecast
-goes on. Instead, we tracked the same sequences along the forecast. For the 100-step warm-up group
-of A, B, D, and E, we measured the RMS error in each 100-step window (divided by the RMS of $H$
+goes on. Instead, I tracked the same sequences along the forecast. For the 100-step warm-up group
+of A, B, D, and E, I measured the RMS error in each 100-step window (divided by the RMS of $H$
 over the whole predicted part), took the 95th percentile across sequences, and averaged over the
 materials (Fig.~\ref{fig:fore}, Table~\ref{tab:fore}).
 
@@ -425,7 +424,7 @@ materials (Fig.~\ref{fig:fore}, Table~\ref{tab:fore}).
 \includegraphics[width=\columnwidth]{fig_forecast.pdf}
 \caption{This figure shows the 95th-percentile error in each 100-step window after a 100-step
 warm-up (Materials A, B, D, and E). The x-axis is the center of each window, and the y-axis is the
-error on a log scale. Our models are seed means, and the gray lines are MC2 teams that we
+error on a log scale. My models are seed means, and the gray lines are MC2 teams that I
 re-scored.}
 \label{fig:fore}
 \end{figure}
@@ -450,14 +449,14 @@ SiegenPaderborn \cite{rhino} & 4.6 & 8.4 & 10.5 & 24.6 & $+14.0$ \\
 \end{tabular}}
 \tablenote{This table shows the 95th-percentile error (\%) at the first predicted step, over the
 first 10 steps, and in the first and last (9th) 100-step windows, plus how much it changed from
-the first window to the last, for a 100-step warm-up on Materials A, B, D, and E. Our models are
+the first window to the last, for a 100-step warm-up on Materials A, B, D, and E. My models are
 seed means.}
 \end{table}
 
 The step-by-step S4D's first-step error (15.7\%) is about the same as the Tianjin team's
-(16.7\%), which is the submission closest to our setup, but our error roughly doubles within ten
-steps and keeps growing by 38 points over the forecast. We ran three tests on the saved models to
-figure out why. First, when we shift the whole fed-back $H$ history by a small amount
+(16.7\%), which is the submission closest to my setup, but my error roughly doubles within ten
+steps and keeps growing by 38 points over the forecast. I ran three tests on the saved models to
+figure out why. First, when I shift the whole fed-back $H$ history by a small amount
 $\varepsilon$, the next prediction moves by $0.93\varepsilon$ (0.83 to 0.98 over 36 runs). This
 means the model is mostly copying its own past $H$ forward instead of working it out from $B$. For
 the S4D models, an offset of half a standard deviation still keeps 51\% to 60\% of its size after
@@ -470,21 +469,21 @@ without noise and 15.6\% to 18.9\% with it. This is a case of exposure bias
 Training on whole sequences is a direct test of this explanation. Without any feedback, the error
 only changes by $-2.4$ to $+3.9$ points over the whole forecast at all three sizes, which is about
 the same as the competition teams that also don't feed predictions back. The weak spot moves to
-the start instead: at 1,017 parameters, the first-step error is 41.2\%. When we shift the whole
+the start instead: at 1,017 parameters, the first-step error is 41.2\%. When I shift the whole
 known warm-up by $\varepsilon$, the first prediction only moves by $0.49\varepsilon$, even though
 $H$ should carry straight over from the last known value. The 1,056-parameter GRU-P moves by
-$0.95\varepsilon$, since its output starts right at the last known value. We tried two ways to fix
+$0.95\varepsilon$, since its output starts right at the last known value. I tried two ways to fix
 this, and neither one worked. Giving the S4D the last known $H$ as an extra input made it worse on
-all eight material--size pairs we tried ($+2.9$ and $+2.5$ points, sign test $p=0.008$). Adding the
+all eight material--size pairs I tried ($+2.9$ and $+2.5$ points, sign test $p=0.008$). Adding the
 last known $H$ directly to the output, with a learned decay, made no difference ($-0.4$ points,
-better on only 5 of 12 pairs). A simple test explains why: when we replaced the first 25 predicted
+better on only 5 of 12 pairs). A simple test explains why: when I replaced the first 25 predicted
 steps with the true values, the official score only improved from 23.5\% to 22.3\%. So most of the
 remaining error, and most of the GRU's advantage, happens throughout the forecast and not just at
 the start.
 
 \subsection{New Materials (RQ2)}
 % Source: results/rq2_seq/README.md, RESEARCH_LOG 5.10, scripts/analysis/rq2_summary.py.
-Since the five MC2 test materials are new, the challenge itself is really a transfer problem. We
+Since the five MC2 test materials are new, the challenge itself is really a transfer problem. I
 trained one 1,017-parameter whole-sequence S4D on all ten known materials together (20,037
 sequences, at most 300 from each frequency range, with a quarter of each batch made to look like
 Material~C), and tested it on the official A--E test in four ways (Table~\ref{tab:rq2}):
@@ -497,7 +496,7 @@ material, spread across the frequency ranges.
 sequences for the same number of epochs, to compare against fine-tuning.
 \end{itemize}
 With only 10 sequences there's nothing left over to use for validation, so for both 10-sequence
-cases we just kept the final weights. Each seed picks its own 10 sequences.
+cases I just kept the final weights. Each seed picks its own 10 sequences.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
@@ -522,7 +521,7 @@ Table~\ref{tab:main} that was trained only on each material's own data.}
 \end{table}
 
 Zero-shot transfer did poorly, with 63.2\% error, which is even worse than training from scratch
-on just 10 sequences, and it was very inconsistent on Material~A (87\% to 129\% across seeds). We
+on just 10 sequences, and it was very inconsistent on Material~A (87\% to 129\% across seeds). I
 think this is because one shared model, without being told which material it is looking at, has to
 average over ten different $B$--$H$ behaviors. Being from the same family of materials didn't help
 either, since A (3C92) is from the same ferrite family as two of the known materials. However, the
@@ -536,48 +535,48 @@ which has the least data.
 
 \section{Discussion and Limitations}
 % Source: docs/RESEARCH_LOG.md section 7.
-Overall, the main thing we learned is that for small models on this task, how you train and run
-the model matters more than which kind of sequence model you use. Training on whole segments,
+Overall, the main thing I learned is that for small models on this task, how the model is
+trained and run matters more than which kind of sequence model you use. Training on whole segments,
 scored the same way as the official metric, cut the S4D's error in half, but the same change
 helped the GRU even more. One advantage the S4D still has is that it can process a whole segment
-in one parallel pass, while the GRU has to go one step at a time. However, we trained the S4D on
-the laptop's GPU and the GRU on its CPU, so we can't fairly compare their training times, and we
+in one parallel pass, while the GRU has to go one step at a time. However, I trained the S4D on
+the laptop's GPU and the GRU on its CPU, so I can't fairly compare their training times, and I
 didn't measure how much faster the S4D actually is.
 
-There are also several limitations to our work. We only used one training recipe for each model,
-which we picked from a short test on one material and didn't tune. We only compared two matched
-sizes. The Material~C sampler is based on something we measured from that material's test data
-(Section~\ref{sec:c}). Material~A only has 98 training sequences in our split, so its results are
+There are also several limitations to my work. I only used one training recipe for each model,
+which I picked from a short test on one material and didn't tune. I only compared two matched
+sizes. The Material~C sampler is based on something I measured from that material's test data
+(Section~\ref{sec:c}). Material~A only has 98 training sequences in my split, so its results are
 the least certain. The 205-parameter whole-sequence model was also unstable on Material~C between
-seeds (58.5\%, 22.6\%, and 26.5\%). Our comparison to SiegenPaderborn's actual submission uses
-different training setups, which is why we added our own GRU-P baseline. The paired tests treat
+seeds (58.5\%, 22.6\%, and 26.5\%). My comparison to SiegenPaderborn's actual submission uses
+different training setups, which is why I added my own GRU-P baseline. The paired tests treat
 the material--seed pairs as independent, which they aren't completely. Finally, the best team
-(9.2\% at 6,564 parameters) is still well ahead of every model we tried.
+(9.2\% at 6,564 parameters) is still well ahead of every model I tried.
 
 \section{Conclusion}
-We showed that for predicting transient magnetic hysteresis with small neural models, how the
+I showed that for predicting transient magnetic hysteresis with small neural models, how the
 model is trained matters more than what kind of sequence layer it uses. When it is run step by
 step on its own predictions, a small S4D keeps passing its errors forward, and they build up over
 the forecast. When it is trained and run on whole segments instead, it reaches 23.5\% on the
 official MC2 test at 1,017 parameters, which is half the error, with very consistent results
-across seeds and no error buildup, and 16.3\% at 3,649 parameters. With the same setup, our
-re-implementation of the winning team's GRU did better at both sizes we tested, by 4.9 and 1.7
+across seeds and no error buildup, and 16.3\% at 3,649 parameters. With the same setup, my
+re-implementation of the winning team's GRU did better at both sizes I tested, by 4.9 and 1.7
 points. For new materials, a model pretrained on the known ones doesn't work well on its own, but
 just 10 sequences of the new material are enough to get most of the way to a model trained on all
 of its data.
 
-We were surprised that the GRU's advantage was not just from how it starts its prediction, since
-giving the S4D the same starting trick did nothing. We were also surprised that pretraining on ten
+I was surprised that the GRU's advantage was not just from how it starts its prediction, since
+giving the S4D the same starting trick did nothing. I was also surprised that pretraining on ten
 other materials didn't help at all once a material's full training data was available, even for
 Material~A, which has the least data.
 
-In the future, we could try even bigger models, since the error was still going down at 3,649
+In the future, I could try even bigger models, since the error was still going down at 3,649
 parameters, look more closely at what makes the GRU better at small sizes, and give the pretrained
 model some information about which material it is looking at, which might make zero-shot transfer
 actually work.
 
 \section*{Acknowledgment}
-The author thanks the MagNet Challenge 2 organizers at Princeton University and Dartmouth College
+I thank the MagNet Challenge 2 organizers at Princeton University and Dartmouth College
 for releasing the data, the scoring script, and all of the teams' submissions, which made the
 comparisons in this paper possible.
 
