@@ -609,7 +609,7 @@ this reason. That v1 comparison is therefore not a fair baseline and is not repo
 
 **v2:** H is carried as H / max|H_train| (normalized units; A 11.2, B 13.1, C 13.9, D 6.1,
 E 31.3). `h_scale` is a constant, not a parameter. A test checks it only rescales H in and out.
-Commit `669da3b`. Seed 1 ran 19:11 → 22:02 (`results/gru_seq/README.md`).
+Commit `0b775e5`. Seed 1 ran 19:11 → 22:02 (`results/gru_seq/README.md`).
 
 | model | params | A | B | C | D | E | mean | energy |
 |---|---|---|---|---|---|---|---|---|
